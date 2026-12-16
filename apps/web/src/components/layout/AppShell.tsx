@@ -33,6 +33,7 @@ import {
 import { ProfileMenu } from '@/components/auth/ProfileMenu';
 import { SignOutModal } from '@/components/auth/SignOutModal';
 import { AxlewayLogo } from '@/components/ui/AxlewayLogo';
+import { NotificationBell } from '@/components/layout/NotificationBell';
 import { useAuth } from '@/features/auth/AuthContext';
 import { applyBrandTheme } from '@/lib/brandingTheme';
 
@@ -529,16 +530,9 @@ export function AppShell() {
               </form>
             )}
 
-            {hasPermission('notifications:view') && (
-              <Link
-                to="/app/notifications"
-                title="Notifications"
-                aria-label="Notifications"
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#EAE7E1] bg-white text-[#4B5563] transition-colors hover:bg-[#FAF9F7] hover:text-[#111827]"
-              >
-                <Bell className="h-3.5 w-3.5" />
-              </Link>
-            )}
+            <NotificationBell
+              viewAllHref={hasPermission('notifications:view') ? '/app/notifications' : undefined}
+            />
 
             <button
               type="button"

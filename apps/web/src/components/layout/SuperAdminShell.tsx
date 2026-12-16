@@ -14,6 +14,7 @@ import {
 import { AxlewayLogo } from '@/components/ui/AxlewayLogo';
 import { ProfileMenu } from '@/components/auth/ProfileMenu';
 import { SignOutModal } from '@/components/auth/SignOutModal';
+import { NotificationBell } from '@/components/layout/NotificationBell';
 import { useAuth } from '@/features/auth/AuthContext';
 
 const SUPER_NAV = [
@@ -140,6 +141,7 @@ export function SuperAdminShell() {
           </div>
 
           <div className="flex items-center gap-2">
+            <NotificationBell viewAllHref="/super-admin/inquiries" />
             <button
               type="button"
               onClick={() => setSignOutOpen(true)}

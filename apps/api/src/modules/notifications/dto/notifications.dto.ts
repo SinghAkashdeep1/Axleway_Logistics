@@ -113,3 +113,20 @@ export class ListNotificationLogsQueryDto {
   @IsString()
   limit?: string;
 }
+
+export class ListInAppNotificationsQueryDto {
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @IsString()
+  unreadOnly?: string;
+
+  @ApiPropertyOptional({ default: 1 })
+  @IsOptional()
+  @IsString()
+  page?: string;
+
+  @ApiPropertyOptional({ default: 20 })
+  @IsOptional()
+  @IsString()
+  limit?: string;
+}

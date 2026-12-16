@@ -74,8 +74,11 @@ export function getPhonePlaceholder(country: CountryCode): string {
  * If the value starts with '+', the country is inferred from the dialing code.
  * Otherwise `defaultCountry` is used as the expected country.
  */
-export function isValidInternationalPhone(value: string, defaultCountry?: CountryCode): boolean {
-  const trimmed = value.trim();
+export function isValidInternationalPhone(
+  value: string | null | undefined,
+  defaultCountry?: CountryCode,
+): boolean {
+  const trimmed = typeof value === 'string' ? value.trim() : '';
   if (!trimmed) return false;
   const parsed = parsePhoneNumberFromString(trimmed, defaultCountry);
   return Boolean(parsed && parsed.isValid());
@@ -85,8 +88,11 @@ export function isValidInternationalPhone(value: string, defaultCountry?: Countr
  * Formats a valid phone number into international format (e.g. "+91 98765 43210").
  * Returns the trimmed input if it cannot be parsed.
  */
-export function formatInternationalPhone(value: string, defaultCountry?: CountryCode): string {
-  const trimmed = value.trim();
+export function formatInternationalPhone(
+  value: string | null | undefined,
+  defaultCountry?: CountryCode,
+): string {
+  const trimmed = typeof value === 'string' ? value.trim() : '';
   if (!trimmed) return '';
   const parsed = parsePhoneNumberFromString(trimmed, defaultCountry);
   if (parsed && parsed.isValid()) {
@@ -100,10 +106,10 @@ export function formatInternationalPhone(value: string, defaultCountry?: Country
  * Falls back to `fallbackCountry` when no country prefix is present.
  */
 export function splitPhoneByCountry(
-  value: string,
+  value: string | null | undefined,
   fallbackCountry: CountryCode = 'US',
 ): { country: CountryCode; nationalNumber: string } {
-  const trimmed = value.trim();
+  const trimmed = typeof value === 'string' ? value.trim() : '';
   if (!trimmed) {
     return { country: fallbackCountry, nationalNumber: '' };
   }

@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { ErrorBoundary } from '@/components/feedback/ErrorBoundary';
 import { FullScreenLoader, GlobalApiLoader } from '@/components/feedback/FullScreenLoader';
+import { ToastProvider } from '@/components/feedback/ToastContext';
 import { AuthProvider } from '@/features/auth/AuthContext';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
 import { PlatformAdminRoute } from '@/features/auth/PlatformAdminRoute';
@@ -179,7 +180,8 @@ export function App() {
   return (
     <ErrorBoundary>
       <MotionConfig reducedMotion="user">
-        <AuthProvider>
+        <ToastProvider>
+          <AuthProvider>
           <GlobalApiLoader />
           <BrowserRouter>
             <Suspense fallback={<RouteFallback />}>
@@ -454,6 +456,7 @@ export function App() {
             </Suspense>
           </BrowserRouter>
         </AuthProvider>
+        </ToastProvider>
       </MotionConfig>
     </ErrorBoundary>
   );

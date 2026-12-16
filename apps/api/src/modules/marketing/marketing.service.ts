@@ -4,7 +4,9 @@ import {
   HttpStatus,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { InAppNotificationSeverity } from '@prisma/client';
 import { createHash, randomInt } from 'node:crypto';
 import * as nodemailer from 'nodemailer';
 import {
@@ -16,6 +18,7 @@ import {
 import type { CreateInquiryResult } from '@logistics/shared-types';
 import { PrismaService } from '../../database/prisma.service';
 import { RedisService } from '../../redis/redis.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { CreateInquiryDto } from './dto/create-inquiry.dto';
 
 const RATE_LIMIT_MAX = 5;
@@ -28,6 +31,7 @@ export class MarketingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   private generateReferenceId(): string {
@@ -107,6 +111,17 @@ export class MarketingService {
         sourceIp: sourceIp ?? null,
         correlationId: correlationId ?? null,
       },
+    });
+
+    await this.notificationsService?.recordActivity({
+      isSuperAdmin: true,
+      event: 'MARKETING_INQUIRY_CREATED',
+      title: `New ${record.inquiryType} Inquiry`,
+      message: `${record.fullName} (${record.companyName}) submitted inquiry ${record.referenceId ?? referenceId}.`,
+      severity: InAppNotificationSeverity.INFO,
+      resourceType: 'MarketingInquiry',
+      resourceId: record.id,
+      actionUrl: '/super-admin/inquiries',
     });
 
     return {

@@ -165,14 +165,14 @@ export function SuperAdminTenantDetailPage() {
 
     const primaryCompany = t.companies?.[0];
     if (primaryCompany) {
-      setLegalName(primaryCompany.legalName);
+      setLegalName(primaryCompany.legalName ?? '');
       setTaxId(primaryCompany.taxId ?? '');
-      setContactEmail(primaryCompany.contactEmail);
-      setContactPhone(primaryCompany.contactPhone);
-      setAddressLine1(primaryCompany.addressLine1);
-      setCity(primaryCompany.city);
-      setState(primaryCompany.state);
-      setPostalCode(primaryCompany.postalCode);
+      setContactEmail(primaryCompany.contactEmail ?? '');
+      setContactPhone(primaryCompany.contactPhone ?? '');
+      setAddressLine1(primaryCompany.addressLine1 ?? '');
+      setCity(primaryCompany.city ?? '');
+      setState(primaryCompany.state ?? '');
+      setPostalCode(primaryCompany.postalCode ?? '');
     }
 
     if (t.operationalSetting) {
@@ -208,7 +208,7 @@ export function SuperAdminTenantDetailPage() {
     if (!id) return;
     setError(null);
     setNotice(null);
-    if (contactPhone.trim() && !isValidInternationalPhone(contactPhone)) {
+    if ((contactPhone ?? '').trim() && !isValidInternationalPhone(contactPhone)) {
       setError('Enter a valid contact phone number for the selected country.');
       return;
     }

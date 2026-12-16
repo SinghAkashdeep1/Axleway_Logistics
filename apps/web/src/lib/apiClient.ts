@@ -189,6 +189,14 @@ export async function apiRequest<T>(
       setCsrfToken((payload.data as { csrfToken: string }).csrfToken);
     }
 
+    if (
+      typeof window !== 'undefined' &&
+      MUTATING_METHODS.has(method) &&
+      !path.startsWith('/notifications/in-app')
+    ) {
+      window.dispatchEvent(new CustomEvent('logistics:activity-mutated'));
+    }
+
     return payload;
   } finally {
     if (timeoutId !== null) clearTimeout(timeoutId);

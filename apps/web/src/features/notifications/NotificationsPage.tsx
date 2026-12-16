@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Bell, Mail, Send } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Activity, Bell, CheckCheck, Mail, Send } from 'lucide-react';
 import { Pagination } from '../../components/ui/Pagination';
+import { useToast } from '../../components/feedback/ToastContext';
+import type { InAppNotificationItem } from '../../components/layout/NotificationBell';
 import { useBackendPagination } from '../../hooks/usePagination';
 import { apiRequest } from '../../lib/apiClient';
 
@@ -29,9 +32,12 @@ interface NotificationLogRow {
 }
 
 export const NotificationsPage: React.FC = () => {
-  const [tab, setTab] = useState<'logs' | 'templates'>('logs');
+  const [tab, setTab] = useState<'activity' | 'logs' | 'templates'>('activity');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const navigate = useNavigate();
+  const toast = useToast();
 
   const [dispatchForm, setDispatchForm] = useState({
     event: 'SHIPMENT_CREATED',
@@ -42,6 +48,30 @@ export const NotificationsPage: React.FC = () => {
   });
   const [logChannelFilter, setLogChannelFilter] = useState('');
   const [logStatusFilter, setLogStatusFilter] = useState('');
+
+  const {
+    items: activityItems,
+    total: totalActivity,
+    page: activityPage,
+    limit: activityLimit,
+    error: activityError,
+    setPage: setActivityPage,
+    setLimit: setActivityLimit,
+    reload: reloadActivity,
+  } = useBackendPagination<InAppNotificationItem>(
+    async (nextPage, nextLimit) => {
+      const params = new URLSearchParams({
+        page: String(nextPage),
+        limit: String(nextLimit),
+      });
+      if (unreadOnly) params.set('unreadOnly', 'true');
+      const res = await apiRequest<{ items: InAppNotificationItem[]; total: number }>(
+        `/notifications/in-app?${params.toString()}`,
+      );
+      return { items: res.data.items, total: res.data.total };
+    },
+    [unreadOnly],
+  );
 
   const {
     items: logs,
@@ -85,9 +115,10 @@ export const NotificationsPage: React.FC = () => {
   });
 
   useEffect(() => {
-    if (logsError) setError(logsError);
+    if (activityError) setError(activityError);
+    else if (logsError) setError(logsError);
     else if (templatesError) setError(templatesError);
-  }, [logsError, templatesError]);
+  }, [activityError, logsError, templatesError]);
 
   const [tplForm, setTplForm] = useState({
     code: '',
@@ -101,10 +132,26 @@ export const NotificationsPage: React.FC = () => {
   const loadAll = async () => {
     try {
       setError(null);
-      await Promise.all([reloadLogs(), reloadTemplates()]);
+      await Promise.all([reloadActivity(), reloadLogs(), reloadTemplates()]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load notifications');
     }
+  };
+
+  const handleMarkActivityRead = async (item: InAppNotificationItem) => {
+    if (!item.isRead) {
+      await apiRequest(`/notifications/in-app/${item.id}/read`, { method: 'PATCH' });
+      await reloadActivity();
+    }
+    if (item.actionUrl) {
+      navigate(item.actionUrl);
+    }
+  };
+
+  const handleMarkAllActivityRead = async () => {
+    await apiRequest('/notifications/in-app/read-all', { method: 'POST' });
+    toast.success('All notifications marked as read');
+    await reloadActivity();
   };
 
   const handleSaveTemplate = async (e: React.FormEvent) => {
@@ -154,9 +201,12 @@ export const NotificationsPage: React.FC = () => {
         }),
       });
       setNotice('Notification queued to BullMQ asynchronously.');
+      toast.success('Notification Queued', `Queued ${dispatchForm.channel} notification for ${dispatchForm.recipient}.`);
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to queue notification');
+      const msg = err instanceof Error ? err.message : 'Failed to queue notification';
+      setError(msg);
+      toast.error('Queue Failed', msg);
     }
   };
 
@@ -236,6 +286,13 @@ export const NotificationsPage: React.FC = () => {
       <div className="portal-tab-bar">
         <button
           type="button"
+          onClick={() => setTab('activity')}
+          className={`portal-tab ${tab === 'activity' ? 'portal-tab-active' : ''}`}
+        >
+          <Activity className="h-3.5 w-3.5" /> Activity Feed ({totalActivity})
+        </button>
+        <button
+          type="button"
           onClick={() => setTab('logs')}
           className={`portal-tab ${tab === 'logs' ? 'portal-tab-active' : ''}`}
         >
@@ -249,6 +306,70 @@ export const NotificationsPage: React.FC = () => {
           <Mail className="h-3.5 w-3.5" /> Templates ({templates.length})
         </button>
       </div>
+
+      {tab === 'activity' && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
+              <input
+                type="checkbox"
+                checked={unreadOnly}
+                onChange={(e) => setUnreadOnly(e.target.checked)}
+                className="rounded border-[#EAE7E1]"
+              />
+              Show unread only
+            </label>
+            <button
+              type="button"
+              onClick={handleMarkAllActivityRead}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#EAE7E1] bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-[#FAF9F7]"
+            >
+              <CheckCheck className="h-3.5 w-3.5" /> Mark all as read
+            </button>
+          </div>
+
+          <div className="divide-y divide-[#F0EDE6] overflow-hidden rounded-xl border border-[#EAE7E1] bg-white shadow-sm">
+            {activityItems.length === 0 ? (
+              <div className="px-4 py-8 text-center text-sm text-slate-500">
+                No activity notifications yet.
+              </div>
+            ) : (
+              activityItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleMarkActivityRead(item)}
+                  className={`flex w-full items-start justify-between gap-4 px-4 py-3.5 text-left transition-colors hover:bg-[#FAF9F7] ${
+                    !item.isRead ? 'bg-[#FFFBF9]' : ''
+                  }`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      {!item.isRead && <span className="h-2 w-2 rounded-full bg-[#E8501C]" />}
+                      <p className="text-sm font-semibold text-slate-900">{item.title}</p>
+                      <span className="rounded-full bg-[#F3F1EC] px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                        {item.event}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-slate-600">{item.message}</p>
+                  </div>
+                  <span className="shrink-0 text-[11px] text-slate-400">
+                    {new Date(item.createdAt).toLocaleString()}
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+
+          <Pagination
+            page={activityPage}
+            limit={activityLimit}
+            total={totalActivity}
+            onPageChange={setActivityPage}
+            onLimitChange={setActivityLimit}
+          />
+        </div>
+      )}
 
       {tab === 'logs' && (
         <div className="space-y-3">

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AuthUserProfile } from '@logistics/shared-types';
 import { CurrentUser, RequirePermissions } from '../../common/decorators/auth.decorators';
@@ -6,6 +6,7 @@ import { hasPaginationQuery, paginateArray } from '../../common/pagination/pagin
 import {
   CreateNotificationTemplateDto,
   DispatchNotificationDto,
+  ListInAppNotificationsQueryDto,
   ListNotificationLogsQueryDto,
 } from './dto/notifications.dto';
 import { NotificationsService } from './notifications.service';
@@ -53,5 +54,32 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Enqueue an asynchronous notification via BullMQ' })
   dispatch(@CurrentUser() user: AuthUserProfile, @Body() dto: DispatchNotificationDto) {
     return this.notificationsService.enqueueNotification(user.tenantId, dto);
+  }
+
+  @Get('in-app')
+  @ApiOperation({ summary: 'List in-app activity notifications for the current user' })
+  listInApp(
+    @CurrentUser() user: AuthUserProfile,
+    @Query() query: ListInAppNotificationsQueryDto,
+  ) {
+    return this.notificationsService.listInAppNotifications(user, query);
+  }
+
+  @Get('in-app/unread-count')
+  @ApiOperation({ summary: 'Get unread in-app notification count for the current user' })
+  getUnreadCount(@CurrentUser() user: AuthUserProfile) {
+    return this.notificationsService.getUnreadCount(user);
+  }
+
+  @Patch('in-app/:id/read')
+  @ApiOperation({ summary: 'Mark an in-app notification as read' })
+  markInAppAsRead(@CurrentUser() user: AuthUserProfile, @Param('id') id: string) {
+    return this.notificationsService.markInAppAsRead(user, id);
+  }
+
+  @Post('in-app/read-all')
+  @ApiOperation({ summary: 'Mark all in-app notifications as read' })
+  markAllInAppAsRead(@CurrentUser() user: AuthUserProfile) {
+    return this.notificationsService.markAllInAppAsRead(user);
   }
 }

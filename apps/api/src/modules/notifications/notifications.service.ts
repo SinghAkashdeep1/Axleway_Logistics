@@ -1,10 +1,17 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
-import { NotificationChannel, NotificationStatus, Prisma } from '@prisma/client';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import type { AuthUserProfile } from '@logistics/shared-types';
+import {
+  InAppNotificationSeverity,
+  NotificationChannel,
+  NotificationStatus,
+  Prisma,
+} from '@prisma/client';
 import { Queue } from 'bullmq';
 import { PrismaService } from '../../database/prisma.service';
 import {
   CreateNotificationTemplateDto,
   DispatchNotificationDto,
+  ListInAppNotificationsQueryDto,
   ListNotificationLogsQueryDto,
 } from './dto/notifications.dto';
 import {
@@ -16,8 +23,24 @@ import {
 
 export const NOTIFICATIONS_QUEUE_NAME = 'logistics.notifications';
 
+export interface RecordActivityNotificationParams {
+  tenantId?: string | null;
+  userId?: string | null;
+  actorUserId?: string | null;
+  isSuperAdmin?: boolean;
+  event: string;
+  title: string;
+  message: string;
+  severity?: InAppNotificationSeverity;
+  resourceType?: string | null;
+  resourceId?: string | null;
+  actionUrl?: string | null;
+  metadata?: Record<string, unknown> | null;
+}
+
 @Injectable()
 export class NotificationsService implements OnModuleDestroy {
+  private readonly logger = new Logger(NotificationsService.name);
   private queue: Queue | null = null;
   private readonly adapters: Map<NotificationChannel, NotificationProviderAdapter>;
 
@@ -240,5 +263,132 @@ export class NotificationsService implements OnModuleDestroy {
 
       throw err;
     }
+  }
+
+  async recordActivity(params: RecordActivityNotificationParams): Promise<void> {
+    try {
+      const data: Prisma.InAppNotificationUncheckedCreateInput = {
+        tenantId: params.tenantId ?? null,
+        userId: params.userId ?? null,
+        actorUserId: params.actorUserId ?? null,
+        isSuperAdmin: Boolean(params.isSuperAdmin),
+        event: params.event.trim().toUpperCase().slice(0, 80),
+        title: params.title.trim().slice(0, 180),
+        message: params.message.trim().slice(0, 500),
+        severity: params.severity ?? InAppNotificationSeverity.INFO,
+        resourceType: params.resourceType?.slice(0, 64) ?? null,
+        resourceId: params.resourceId?.slice(0, 100) ?? null,
+        actionUrl: params.actionUrl?.slice(0, 255) ?? null,
+        metadata: params.metadata
+          ? (params.metadata as Prisma.InputJsonValue)
+          : Prisma.JsonNull,
+      };
+
+      if (params.tenantId && !params.isSuperAdmin) {
+        await this.prisma.withTenant(params.tenantId, (tx) =>
+          tx.inAppNotification.create({ data }),
+        );
+      } else {
+        await this.prisma.inAppNotification.create({ data });
+      }
+    } catch (err) {
+      this.logger.warn(
+        `Failed to record activity notification (${params.event}): ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+    }
+  }
+
+  private buildInAppScopeWhere(
+    user: AuthUserProfile,
+    unreadOnly = false,
+  ): Prisma.InAppNotificationWhereInput {
+    const readFilter = unreadOnly ? { isRead: false } : {};
+    if (user.isPlatformAdmin) {
+      return {
+        isSuperAdmin: true,
+        ...readFilter,
+      };
+    }
+    return {
+      tenantId: user.tenantId,
+      isSuperAdmin: false,
+      OR: [{ userId: null }, { userId: user.id }],
+      ...readFilter,
+    };
+  }
+
+  async listInAppNotifications(
+    user: AuthUserProfile,
+    query: ListInAppNotificationsQueryDto,
+  ) {
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.min(50, Math.max(1, Number(query.limit) || 20));
+    const skip = (page - 1) * limit;
+    const unreadOnly = query.unreadOnly === 'true' || query.unreadOnly === '1';
+
+    const where = this.buildInAppScopeWhere(user, unreadOnly);
+    const unreadWhere = this.buildInAppScopeWhere(user, true);
+
+    const runQuery = async (client: Prisma.TransactionClient | PrismaService) => {
+      const [items, total, unreadCount] = await Promise.all([
+        client.inAppNotification.findMany({
+          where,
+          orderBy: { createdAt: 'desc' },
+          skip,
+          take: limit,
+        }),
+        client.inAppNotification.count({ where }),
+        client.inAppNotification.count({ where: unreadWhere }),
+      ]);
+
+      return { items, total, unreadCount, page, limit };
+    };
+
+    if (user.isPlatformAdmin) {
+      return runQuery(this.prisma);
+    }
+    return this.prisma.withTenant(user.tenantId, (tx) => runQuery(tx));
+  }
+
+  async getUnreadCount(user: AuthUserProfile): Promise<{ unreadCount: number }> {
+    const where = this.buildInAppScopeWhere(user, true);
+    const unreadCount = user.isPlatformAdmin
+      ? await this.prisma.inAppNotification.count({ where })
+      : await this.prisma.withTenant(user.tenantId, (tx) =>
+          tx.inAppNotification.count({ where }),
+        );
+    return { unreadCount };
+  }
+
+  async markInAppAsRead(user: AuthUserProfile, id: string) {
+    const where: Prisma.InAppNotificationWhereInput = {
+      id,
+      ...this.buildInAppScopeWhere(user, false),
+    };
+    const data = { isRead: true, readAt: new Date() };
+
+    if (user.isPlatformAdmin) {
+      await this.prisma.inAppNotification.updateMany({ where, data });
+    } else {
+      await this.prisma.withTenant(user.tenantId, (tx) =>
+        tx.inAppNotification.updateMany({ where, data }),
+      );
+    }
+    return { id, isRead: true };
+  }
+
+  async markAllInAppAsRead(user: AuthUserProfile) {
+    const where = this.buildInAppScopeWhere(user, true);
+    const data = { isRead: true, readAt: new Date() };
+
+    const result = user.isPlatformAdmin
+      ? await this.prisma.inAppNotification.updateMany({ where, data })
+      : await this.prisma.withTenant(user.tenantId, (tx) =>
+          tx.inAppNotification.updateMany({ where, data }),
+        );
+
+    return { updatedCount: result.count };
   }
 }

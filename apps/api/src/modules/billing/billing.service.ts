@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import {
   BillingInterval,
   CodStatus,
+  InAppNotificationSeverity,
   InvoiceStatus,
   PaymentTxStatus,
   Prisma,
@@ -17,6 +18,7 @@ import {
 import type Stripe from 'stripe';
 import { PrismaService } from '../../database/prisma.service';
 import { SequenceService } from '../../database/sequence.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PricingService } from '../pricing/pricing.service';
 import {
   CreateInvoiceDto,
@@ -41,6 +43,7 @@ export class BillingService {
     private readonly pricingService: PricingService,
     private readonly paymentAdapter: PaymentAdapterService,
     @Optional() private readonly stripeGateway?: StripeGatewayService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   getGatewayStatus() {
@@ -162,7 +165,7 @@ export class BillingService {
     const taxUsd = round2(subtotalUsd * (taxRatePercent / 100));
     const totalUsd = round2(subtotalUsd + taxUsd);
 
-    return this.prisma.withTenant(tenantId, async (tx) => {
+    const invoice = await this.prisma.withTenant(tenantId, async (tx) => {
       const seq = await this.sequences.nextSequence(tx, tenantId, 'INVOICE');
       const invoiceNumber = this.sequences.formatInvoiceNumber(seq);
 
@@ -184,6 +187,19 @@ export class BillingService {
         },
       });
     });
+
+    await this.notificationsService?.recordActivity({
+      tenantId,
+      event: 'INVOICE_CREATED',
+      title: `Invoice ${invoice.invoiceNumber} Issued`,
+      message: `Issued for $${Number(invoice.totalUsd).toFixed(2)} USD.`,
+      severity: InAppNotificationSeverity.INFO,
+      resourceType: 'ShipmentInvoice',
+      resourceId: invoice.id,
+      actionUrl: '/app/billing',
+    });
+
+    return invoice;
   }
 
   async generateInvoicePdf(tenantId: string, invoiceId: string): Promise<Buffer> {
@@ -291,7 +307,7 @@ export class BillingService {
   }
 
   async settleCod(tenantId: string, userId: string, dto: SettleCodDto) {
-    return this.prisma.withTenant(tenantId, async (tx) => {
+    const settlement = await this.prisma.withTenant(tenantId, async (tx) => {
       const records = await tx.codRecord.findMany({
         where: {
           tenantId,
@@ -337,6 +353,20 @@ export class BillingService {
 
       return settlement;
     });
+
+    await this.notificationsService?.recordActivity({
+      tenantId,
+      actorUserId: userId,
+      event: 'COD_SETTLED',
+      title: `COD Settlement ${settlement.settlementRef}`,
+      message: `Settled ${settlement.recordCount} COD record(s) totaling $${Number(settlement.totalAmountUsd).toFixed(2)} USD.`,
+      severity: InAppNotificationSeverity.SUCCESS,
+      resourceType: 'CodSettlement',
+      resourceId: settlement.id,
+      actionUrl: '/app/billing',
+    });
+
+    return settlement;
   }
 
   async listPayments(tenantId: string) {

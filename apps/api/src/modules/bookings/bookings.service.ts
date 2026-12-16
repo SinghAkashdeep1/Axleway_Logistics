@@ -1,7 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { BookingStatus, BusinessType, Prisma } from '@prisma/client';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BookingStatus, BusinessType, InAppNotificationSeverity, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { SequenceService } from '../../database/sequence.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import type { CreateBookingDto, UpdateBookingDto } from './dto/booking.dto';
 
 @Injectable()
@@ -9,6 +10,7 @@ export class BookingsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly sequenceService: SequenceService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   async listBookings(
@@ -83,7 +85,7 @@ export class BookingsService {
   }
 
   async createBooking(tenantId: string, actorUserId: string, dto: CreateBookingDto) {
-    return this.prisma.withTenant(tenantId, async (tx) => {
+    const booking = await this.prisma.withTenant(tenantId, async (tx) => {
       const seq = await this.sequenceService.nextSequence(tx, tenantId, 'BOOKING');
       const bookingRef = this.sequenceService.formatBookingRef(seq);
 
@@ -127,6 +129,20 @@ export class BookingsService {
 
       return booking;
     });
+
+    await this.notificationsService?.recordActivity({
+      tenantId,
+      actorUserId,
+      event: 'BOOKING_CREATED',
+      title: `Booking ${booking.bookingRef} Created`,
+      message: `${booking.customerName} (${booking.businessType}) booking confirmed.`,
+      severity: InAppNotificationSeverity.SUCCESS,
+      resourceType: 'Booking',
+      resourceId: booking.id,
+      actionUrl: '/app/bookings',
+    });
+
+    return booking;
   }
 
   async updateBooking(
@@ -185,7 +201,7 @@ export class BookingsService {
     status: BookingStatus,
     notes?: string,
   ) {
-    return this.prisma.withTenant(tenantId, async (tx) => {
+    const updated = await this.prisma.withTenant(tenantId, async (tx) => {
       const existing = await tx.booking.findFirst({ where: { id: bookingId, tenantId } });
       if (!existing) {
         throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
@@ -210,5 +226,22 @@ export class BookingsService {
 
       return updated;
     });
+
+    await this.notificationsService?.recordActivity({
+      tenantId,
+      actorUserId,
+      event: 'BOOKING_STATUS_UPDATED',
+      title: `Booking ${updated.bookingRef} → ${status.replace(/_/g, ' ')}`,
+      message: notes?.trim() || `Booking status updated for ${updated.customerName}.`,
+      severity:
+        status === BookingStatus.CANCELLED
+          ? InAppNotificationSeverity.WARNING
+          : InAppNotificationSeverity.INFO,
+      resourceType: 'Booking',
+      resourceId: updated.id,
+      actionUrl: '/app/bookings',
+    });
+
+    return updated;
   }
 }

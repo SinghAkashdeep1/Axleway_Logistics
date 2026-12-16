@@ -11,6 +11,7 @@ import {
   AttemptOutcome,
   ExceptionStatus,
   ExceptionType,
+  InAppNotificationSeverity,
   ShipmentStatus,
 } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
@@ -319,6 +320,30 @@ export class DeliveriesService {
       }
 
       return created;
+    });
+
+    await this.notificationsService?.recordActivity({
+      tenantId,
+      actorUserId,
+      event:
+        dto.outcome === AttemptOutcome.FAILED
+          ? 'DELIVERY_ATTEMPT_FAILED'
+          : 'DELIVERY_ATTEMPT_RECORDED',
+      title:
+        dto.outcome === AttemptOutcome.FAILED
+          ? 'Delivery Attempt Failed'
+          : 'Delivery Attempt Recorded',
+      message:
+        dto.outcome === AttemptOutcome.FAILED
+          ? dto.failureReason || 'Delivery attempt failed.'
+          : `Delivery attempt outcome: ${dto.outcome}.`,
+      severity:
+        dto.outcome === AttemptOutcome.FAILED
+          ? InAppNotificationSeverity.WARNING
+          : InAppNotificationSeverity.SUCCESS,
+      resourceType: 'Shipment',
+      resourceId: shipmentId,
+      actionUrl: '/app/deliveries',
     });
 
     if (this.notificationsService && dto.outcome === AttemptOutcome.FAILED) {

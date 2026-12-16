@@ -7,7 +7,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { AuthTokenType, UserStatus } from '@prisma/client';
+import { AuthTokenType, InAppNotificationSeverity, UserStatus } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { randomBytes } from 'node:crypto';
 import * as nodemailer from 'nodemailer';
@@ -20,6 +20,7 @@ import {
 import type { TenantUserSummary } from '@logistics/shared-types';
 import { PrismaService } from '../../database/prisma.service';
 import { sha256 } from '../auth/auth.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import type {
   CreateUserDto,
   InviteUserDto,
@@ -32,6 +33,7 @@ export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly configService: ConfigService = undefined as unknown as ConfigService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   async listUsers(
@@ -155,6 +157,18 @@ export class UsersService {
       return user;
     });
 
+    await this.notificationsService?.recordActivity({
+      tenantId,
+      actorUserId,
+      event: 'USER_CREATED',
+      title: 'Team Member Added',
+      message: `${created.firstName} ${created.lastName} (${created.email}) was added to the workspace.`,
+      severity: InAppNotificationSeverity.SUCCESS,
+      resourceType: 'User',
+      resourceId: created.id,
+      actionUrl: '/app/users',
+    });
+
     return this.getUserById(tenantId, created.id);
   }
 
@@ -266,6 +280,18 @@ export class UsersService {
         text: inviteText,
       });
     }
+    await this.notificationsService?.recordActivity({
+      tenantId,
+      actorUserId,
+      event: 'USER_INVITED',
+      title: 'Team Member Invited',
+      message: `Invitation sent to ${email}.`,
+      severity: InAppNotificationSeverity.INFO,
+      resourceType: 'User',
+      resourceId: created.id,
+      actionUrl: '/app/users',
+    });
+
     return { user: await this.getUserById(tenantId, created.id), inviteUrl };
   }
 
@@ -300,6 +326,18 @@ export class UsersService {
         resourceType: 'User',
         resourceId: existing.id,
       },
+    });
+
+    await this.notificationsService?.recordActivity({
+      tenantId,
+      actorUserId,
+      event: 'USER_UPDATED',
+      title: 'Team Member Updated',
+      message: `${existing.email} profile details updated.`,
+      severity: InAppNotificationSeverity.INFO,
+      resourceType: 'User',
+      resourceId: existing.id,
+      actionUrl: '/app/users',
     });
 
     return this.getUserById(tenantId, existing.id);
@@ -354,6 +392,21 @@ export class UsersService {
       });
     });
 
+    await this.notificationsService?.recordActivity({
+      tenantId,
+      actorUserId,
+      event: 'USER_STATUS_UPDATED',
+      title: `User Status → ${status}`,
+      message: `${existing.email} status changed to ${status}.`,
+      severity:
+        status === UserStatus.SUSPENDED || status === UserStatus.DEACTIVATED
+          ? InAppNotificationSeverity.WARNING
+          : InAppNotificationSeverity.INFO,
+      resourceType: 'User',
+      resourceId: existing.id,
+      actionUrl: '/app/users',
+    });
+
     return this.getUserById(tenantId, existing.id);
   }
 
@@ -399,6 +452,18 @@ export class UsersService {
       });
     });
 
+    await this.notificationsService?.recordActivity({
+      tenantId,
+      actorUserId,
+      event: 'USER_ROLES_UPDATED',
+      title: 'User Roles Updated',
+      message: `Updated role assignments for ${existing.email}.`,
+      severity: InAppNotificationSeverity.INFO,
+      resourceType: 'User',
+      resourceId: existing.id,
+      actionUrl: '/app/users',
+    });
+
     return this.getUserById(tenantId, existing.id);
   }
 
@@ -438,6 +503,18 @@ export class UsersService {
           metadata: { count: locations.length },
         },
       });
+    });
+
+    await this.notificationsService?.recordActivity({
+      tenantId,
+      actorUserId,
+      event: 'USER_LOCATIONS_UPDATED',
+      title: 'User Locations Updated',
+      message: `Updated location access for ${existing.email}.`,
+      severity: InAppNotificationSeverity.INFO,
+      resourceType: 'User',
+      resourceId: existing.id,
+      actionUrl: '/app/users',
     });
 
     return this.getUserById(tenantId, existing.id);

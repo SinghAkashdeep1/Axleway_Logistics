@@ -5,7 +5,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { ExceptionStatus, ExceptionType, Prisma, ShipmentStatus } from '@prisma/client';
+import { ExceptionStatus, ExceptionType, InAppNotificationSeverity, Prisma, ShipmentStatus } from '@prisma/client';
 import type { AuthUserProfile } from '@logistics/shared-types';
 import { PrismaService } from '../../database/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -370,6 +370,28 @@ export class ShipmentLifecycleService {
         })
         .catch(() => {});
     }
+
+    const statusSeverity =
+      result.shipment.status === ShipmentStatus.DELIVERED
+        ? InAppNotificationSeverity.SUCCESS
+        : result.shipment.status === ShipmentStatus.FAILED_DELIVERY ||
+            result.shipment.status === ShipmentStatus.DELIVERY_FAILED ||
+            result.shipment.status === ShipmentStatus.CANCELLED ||
+            result.shipment.status === ShipmentStatus.RETURN_INITIATED
+          ? InAppNotificationSeverity.WARNING
+          : InAppNotificationSeverity.INFO;
+
+    await this.notificationsService?.recordActivity({
+      tenantId: user.tenantId,
+      actorUserId: user.id,
+      event: 'SHIPMENT_STATUS_UPDATED',
+      title: `Shipment ${result.shipment.trackingNumber} → ${result.shipment.status.replace(/_/g, ' ')}`,
+      message: `Destination: ${result.shipment.destinationCity}.`,
+      severity: statusSeverity,
+      resourceType: 'Shipment',
+      resourceId: result.shipment.id,
+      actionUrl: '/app/shipments',
+    });
 
     return { shipment: result.shipment, event: result.event, deduplicated: false };
   }

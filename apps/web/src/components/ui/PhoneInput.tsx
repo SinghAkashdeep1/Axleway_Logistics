@@ -10,7 +10,7 @@ import * as FlagIcons from 'country-flag-icons/react/3x2';
 import { Check, ChevronDown, Search } from 'lucide-react';
 
 export interface PhoneInputProps {
-  value: string;
+  value?: string | null;
   onChange: (value: string) => void;
   defaultCountry?: CountryCode;
   id?: string;
@@ -65,7 +65,8 @@ export function PhoneInput({
 }: PhoneInputProps) {
   const countries = useMemo(() => getCountryOptions(), []);
 
-  const initial = splitPhoneByCountry(value, defaultCountry);
+  const safeValue = typeof value === 'string' ? value : '';
+  const initial = splitPhoneByCountry(safeValue, defaultCountry);
   const [selectedCountry, setSelectedCountry] = useState<CountryCode>(initial.country);
   const [nationalInput, setNationalInput] = useState<string>(initial.nationalNumber);
   const [open, setOpen] = useState(false);
@@ -75,7 +76,7 @@ export function PhoneInput({
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const trimmed = value.trim();
+    const trimmed = safeValue.trim();
     if (!trimmed) {
       setNationalInput('');
       return;
@@ -83,7 +84,7 @@ export function PhoneInput({
     const parsed = splitPhoneByCountry(trimmed, selectedCountry);
     setSelectedCountry(parsed.country);
     setNationalInput(parsed.nationalNumber);
-  }, [value]);
+  }, [safeValue]);
 
   useEffect(() => {
     if (!open) return;

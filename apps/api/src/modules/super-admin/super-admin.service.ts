@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import {
+  InAppNotificationSeverity,
   InquiryStatus,
   InquiryType,
   SubscriptionStatus,
@@ -9,6 +10,7 @@ import {
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../../database/prisma.service';
 import { RedisService } from '../../redis/redis.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import type {
   CreateSubscriptionPlanDto,
   CreateTenantDto,
@@ -48,6 +50,7 @@ export class SuperAdminService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly redis?: RedisService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   async getDashboard() {
@@ -274,8 +277,8 @@ export class SuperAdminService {
       throw new NotFoundException({ code: 'TENANT_NOT_FOUND', message: 'Tenant not found' });
     }
 
-    return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.tenant.update({
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const tenant = await tx.tenant.update({
         where: { id: tenantId },
         data: { status },
       });
@@ -292,12 +295,30 @@ export class SuperAdminService {
           actorUserId,
           targetTenantId: tenantId,
           action: `TENANT_STATUS_${status}`,
-          summary: `Changed tenant ${updated.name} status to ${status}`,
+          summary: `Changed tenant ${tenant.name} status to ${status}`,
         },
       });
 
-      return updated;
+      return tenant;
     });
+
+    await this.notificationsService?.recordActivity({
+      isSuperAdmin: true,
+      actorUserId,
+      tenantId,
+      event: 'TENANT_STATUS_UPDATED',
+      title: `Tenant ${updated.name} → ${status}`,
+      message: `Changed tenant ${updated.name} status to ${status}.`,
+      severity:
+        status === TenantStatus.SUSPENDED || status === TenantStatus.CANCELLED
+          ? InAppNotificationSeverity.WARNING
+          : InAppNotificationSeverity.SUCCESS,
+      resourceType: 'Tenant',
+      resourceId: tenantId,
+      actionUrl: `/super-admin/tenants/${tenantId}`,
+    });
+
+    return updated;
   }
 
   async updateSubscription(
@@ -688,10 +709,23 @@ export class SuperAdminService {
         message: 'Marketing inquiry not found',
       });
     }
-    return this.prisma.marketingInquiry.update({
+    const updated = await this.prisma.marketingInquiry.update({
       where: { id },
       data: { status },
     });
+
+    await this.notificationsService?.recordActivity({
+      isSuperAdmin: true,
+      event: 'INQUIRY_STATUS_UPDATED',
+      title: `Inquiry ${updated.referenceId ?? updated.id} → ${status}`,
+      message: `${updated.fullName} (${updated.companyName}) marked as ${status}.`,
+      severity: InAppNotificationSeverity.INFO,
+      resourceType: 'MarketingInquiry',
+      resourceId: updated.id,
+      actionUrl: '/super-admin/inquiries',
+    });
+
+    return updated;
   }
 
   async getPlatformSettings(): Promise<PlatformSettingsState> {

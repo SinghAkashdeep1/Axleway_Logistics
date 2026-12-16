@@ -280,6 +280,7 @@ model Tenant {
   supportTickets        SupportTicket[]
   notificationTemplates NotificationTemplate[]
   notificationLogs      NotificationLog[]
+  inAppNotifications    InAppNotification[]
   exportJobs            ExportJob[]
   bulkImportJobs      BulkImportJob[]
   sequences           TenantSequence[]
@@ -1436,6 +1437,13 @@ enum NotificationStatus {
   DEAD_LETTER
 }
 
+enum InAppNotificationSeverity {
+  INFO
+  SUCCESS
+  WARNING
+  ERROR
+}
+
 model SupportTicket {
   id                    String         @id @default(uuid()) @db.Uuid
   tenantId              String         @map("tenant_id") @db.Uuid
@@ -1544,6 +1552,32 @@ model NotificationLog {
   @@index([tenantId, status, createdAt(sort: Desc)])
   @@index([tenantId, event, createdAt(sort: Desc)])
   @@map("notification_logs")
+}
+
+model InAppNotification {
+  id           String                    @id @default(uuid()) @db.Uuid
+  tenantId     String?                   @map("tenant_id") @db.Uuid
+  userId       String?                   @map("user_id") @db.Uuid
+  actorUserId  String?                   @map("actor_user_id") @db.Uuid
+  isSuperAdmin Boolean                   @default(false) @map("is_super_admin")
+  event        String                    @db.VarChar(80)
+  title        String                    @db.VarChar(180)
+  message      String                    @db.VarChar(500)
+  severity     InAppNotificationSeverity @default(INFO)
+  resourceType String?                   @map("resource_type") @db.VarChar(64)
+  resourceId   String?                   @map("resource_id") @db.VarChar(100)
+  actionUrl    String?                   @map("action_url") @db.VarChar(255)
+  metadata     Json?
+  isRead       Boolean                   @default(false) @map("is_read")
+  readAt       DateTime?                 @map("read_at")
+  createdAt    DateTime                  @default(now()) @map("created_at")
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, isRead, createdAt(sort: Desc)])
+  @@index([tenantId, userId, isRead, createdAt(sort: Desc)])
+  @@index([isSuperAdmin, isRead, createdAt(sort: Desc)])
+  @@map("in_app_notifications")
 }
 
 // ---------------------------------------------------------------------------

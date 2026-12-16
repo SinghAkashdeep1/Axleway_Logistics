@@ -1,7 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { ExceptionStatus, ExceptionType, PickupStatus, ShipmentStatus } from '@prisma/client';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { ExceptionStatus, ExceptionType, InAppNotificationSeverity, PickupStatus, ShipmentStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { SequenceService } from '../../database/sequence.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import type { CreatePickupDto } from './dto/pickup.dto';
 
 @Injectable()
@@ -9,6 +10,7 @@ export class PickupsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly sequenceService: SequenceService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   async listPickups(tenantId: string, status?: PickupStatus, agentId?: string) {
@@ -29,7 +31,7 @@ export class PickupsService {
   }
 
   async createPickup(tenantId: string, actorUserId: string, dto: CreatePickupDto) {
-    return this.prisma.withTenant(tenantId, async (tx) => {
+    const pickup = await this.prisma.withTenant(tenantId, async (tx) => {
       const seq = await this.sequenceService.nextSequence(tx, tenantId, 'PICKUP');
       const pickupRef = this.sequenceService.formatPickupRef(seq);
 
@@ -63,6 +65,20 @@ export class PickupsService {
 
       return pickup;
     });
+
+    await this.notificationsService?.recordActivity({
+      tenantId,
+      actorUserId,
+      event: 'PICKUP_REQUESTED',
+      title: `Pickup ${pickup.pickupRef} Requested`,
+      message: `Pickup for ${pickup.customerName} in ${pickup.city}, ${pickup.state}.`,
+      severity: InAppNotificationSeverity.INFO,
+      resourceType: 'PickupRequest',
+      resourceId: pickup.id,
+      actionUrl: '/app/pickups',
+    });
+
+    return pickup;
   }
 
   async schedulePickup(tenantId: string, pickupId: string, scheduledAt: string, notes?: string) {
@@ -86,7 +102,7 @@ export class PickupsService {
   }
 
   async assignAgent(tenantId: string, actorUserId: string, pickupId: string, agentId: string) {
-    return this.prisma.withTenant(tenantId, async (tx) => {
+    const updated = await this.prisma.withTenant(tenantId, async (tx) => {
       const [pickup, agent] = await Promise.all([
         tx.pickupRequest.findFirst({ where: { id: pickupId, tenantId } }),
         tx.deliveryAgent.findFirst({ where: { id: agentId, tenantId, isActive: true } }),
@@ -132,6 +148,20 @@ export class PickupsService {
 
       return updated;
     });
+
+    await this.notificationsService?.recordActivity({
+      tenantId,
+      actorUserId,
+      event: 'PICKUP_AGENT_ASSIGNED',
+      title: `Pickup ${updated.pickupRef} Assigned`,
+      message: `Pickup assigned to delivery agent.`,
+      severity: InAppNotificationSeverity.INFO,
+      resourceType: 'PickupRequest',
+      resourceId: updated.id,
+      actionUrl: '/app/pickups',
+    });
+
+    return updated;
   }
 
   async confirmPickup(
@@ -192,6 +222,18 @@ export class PickupsService {
       return updated;
     });
 
+    await this.notificationsService?.recordActivity({
+      tenantId,
+      actorUserId,
+      event: 'PICKUP_CONFIRMED',
+      title: `Pickup ${pickup.pickupRef} Confirmed`,
+      message: `Pickup for ${pickup.customerName} has been confirmed.`,
+      severity: InAppNotificationSeverity.SUCCESS,
+      resourceType: 'PickupRequest',
+      resourceId: pickup.id,
+      actionUrl: '/app/pickups',
+    });
+
     return { pickup, deduplicated: false };
   }
 
@@ -243,6 +285,18 @@ export class PickupsService {
       }
 
       return updated;
+    });
+
+    await this.notificationsService?.recordActivity({
+      tenantId,
+      actorUserId,
+      event: 'PICKUP_FAILED',
+      title: `Pickup ${pickup.pickupRef} Failed`,
+      message: failureReason.trim(),
+      severity: InAppNotificationSeverity.WARNING,
+      resourceType: 'PickupRequest',
+      resourceId: pickup.id,
+      actionUrl: '/app/pickups',
     });
 
     return { pickup, deduplicated: false };

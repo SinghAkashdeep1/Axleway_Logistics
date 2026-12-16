@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
-import { PaymentType, Prisma, ShipmentStatus } from '@prisma/client';
+import { InAppNotificationSeverity, PaymentType, Prisma, ShipmentStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { SequenceService } from '../../database/sequence.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -259,6 +259,17 @@ export class ShipmentsService {
     tenantId: string,
     shipment: { id: string; trackingNumber: string; receiverPhone: string | null; destinationCity: string },
   ) {
+    await this.notificationsService?.recordActivity({
+      tenantId,
+      event: 'SHIPMENT_CREATED',
+      title: `Shipment ${shipment.trackingNumber} Created`,
+      message: `New shipment to ${shipment.destinationCity} has been registered.`,
+      severity: InAppNotificationSeverity.SUCCESS,
+      resourceType: 'Shipment',
+      resourceId: shipment.id,
+      actionUrl: '/app/shipments',
+    });
+
     if (this.notificationsService && shipment.receiverPhone) {
       await this.notificationsService
         .enqueueNotification(tenantId, {

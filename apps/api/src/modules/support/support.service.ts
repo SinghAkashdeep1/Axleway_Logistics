@@ -1,7 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, TicketStatus } from '@prisma/client';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { InAppNotificationSeverity, Prisma, TicketStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { SequenceService } from '../../database/sequence.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import {
   AddTicketCommentDto,
   AssignTicketDto,
@@ -15,6 +16,7 @@ export class SupportService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly sequences: SequenceService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   async listTickets(tenantId: string, query: ListTicketsQueryDto) {
@@ -76,7 +78,7 @@ export class SupportService {
   }
 
   async createTicket(tenantId: string, actorUserId: string, dto: CreateTicketDto) {
-    return this.prisma.withTenant(tenantId, async (tx) => {
+    const ticket = await this.prisma.withTenant(tenantId, async (tx) => {
       if (dto.customerId) {
         const customer = await tx.customer.findFirst({
           where: { id: dto.customerId, tenantId },
@@ -121,6 +123,23 @@ export class SupportService {
 
       return ticket;
     });
+
+    await this.notificationsService?.recordActivity({
+      tenantId,
+      actorUserId,
+      event: 'SUPPORT_TICKET_CREATED',
+      title: `Support Ticket ${ticket.ticketRef} Opened`,
+      message: `${ticket.subject} (${ticket.priority} priority).`,
+      severity:
+        ticket.priority === 'URGENT' || ticket.priority === 'HIGH'
+          ? InAppNotificationSeverity.WARNING
+          : InAppNotificationSeverity.INFO,
+      resourceType: 'SupportTicket',
+      resourceId: ticket.id,
+      actionUrl: '/app/support',
+    });
+
+    return ticket;
   }
 
   async assignTicket(
@@ -173,7 +192,7 @@ export class SupportService {
     actorUserId: string,
     dto: UpdateTicketStatusDto,
   ) {
-    return this.prisma.withTenant(tenantId, async (tx) => {
+    const updated = await this.prisma.withTenant(tenantId, async (tx) => {
       const existing = await tx.supportTicket.findFirst({
         where: { id: ticketId, tenantId },
       });
@@ -209,6 +228,23 @@ export class SupportService {
 
       return updated;
     });
+
+    await this.notificationsService?.recordActivity({
+      tenantId,
+      actorUserId,
+      event: 'SUPPORT_TICKET_STATUS_UPDATED',
+      title: `Ticket ${updated.ticketRef} → ${dto.status.replace(/_/g, ' ')}`,
+      message: dto.resolutionNotes?.trim() || updated.subject,
+      severity:
+        dto.status === TicketStatus.RESOLVED || dto.status === TicketStatus.CLOSED
+          ? InAppNotificationSeverity.SUCCESS
+          : InAppNotificationSeverity.INFO,
+      resourceType: 'SupportTicket',
+      resourceId: updated.id,
+      actionUrl: '/app/support',
+    });
+
+    return updated;
   }
 
   async addComment(

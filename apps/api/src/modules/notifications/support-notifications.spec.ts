@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import {
+  InAppNotificationSeverity,
   NotificationChannel,
   NotificationStatus,
   TicketCategory,
@@ -203,6 +204,64 @@ describe('Phase 9: Support Tickets & Asynchronous Notifications', () => {
           }),
         }),
       );
+    });
+
+    it('records in-app activity notifications and lists/marks them read per tenant', async () => {
+      const tx = {
+        inAppNotification: {
+          create: jest.fn().mockResolvedValue({ id: 'notif-1' }),
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: 'notif-1',
+              event: 'SHIPMENT_CREATED',
+              title: 'Shipment Created',
+              message: 'Created SHP-1',
+              severity: InAppNotificationSeverity.SUCCESS,
+              isRead: false,
+            },
+          ]),
+          count: jest.fn().mockResolvedValue(1),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+      };
+
+      const service = createService(tx);
+      await service.recordActivity({
+        tenantId: tenantA,
+        event: 'shipment_created',
+        title: 'Shipment Created',
+        message: 'Created SHP-1',
+        severity: InAppNotificationSeverity.SUCCESS,
+      });
+
+      expect(tx.inAppNotification.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            tenantId: tenantA,
+            event: 'SHIPMENT_CREATED',
+            severity: InAppNotificationSeverity.SUCCESS,
+          }),
+        }),
+      );
+
+      const user = {
+        id: 'user-1',
+        tenantId: tenantA,
+        email: 'ops@tenant.test',
+        firstName: 'Ops',
+        lastName: 'User',
+        isPlatformAdmin: false,
+        roles: [],
+        permissions: [],
+        locationAssignments: [],
+      } as unknown as Parameters<typeof service.listInAppNotifications>[0];
+
+      const listRes = await service.listInAppNotifications(user, {});
+      expect(listRes.unreadCount).toBe(1);
+      expect(listRes.items).toHaveLength(1);
+
+      const markAllRes = await service.markAllInAppAsRead(user);
+      expect(markAllRes).toEqual({ updatedCount: 1 });
     });
   });
 });
