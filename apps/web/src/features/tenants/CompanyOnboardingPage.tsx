@@ -317,10 +317,9 @@ export function CompanyOnboardingPage() {
 
   const progressPct = Math.round(((step + 1) / ONBOARDING_STEPS.length) * 100);
   const inputClass = (field: keyof OnboardingForm) =>
-    `mt-1 w-full rounded-xl border px-3 py-2 text-sm transition-colors focus:outline-none ${
-      fieldErrors[field]
-        ? 'border-[#DC2626] bg-[#FEF2F2]/40 text-[#111827] focus:border-[#DC2626]'
-        : 'border-[#EAE7E1] bg-[#FAF9F7] text-[#111827] focus:border-[#E8501C] focus:bg-white'
+    `mt-1 w-full rounded-xl border px-3 py-2 text-sm transition-colors focus:outline-none ${fieldErrors[field]
+      ? 'border-[#DC2626] bg-[#FEF2F2]/40 text-[#111827] focus:border-[#DC2626]'
+      : 'border-[#EAE7E1] bg-[#FAF9F7] text-[#111827] focus:border-[#E8501C] focus:bg-white'
     }`;
 
   return (
@@ -398,15 +397,14 @@ export function CompanyOnboardingPage() {
                   disabled={isLocked}
                   onClick={() => handleStepSelect(idx)}
                   title={isLocked ? 'Complete previous bays first' : `Go to ${item.label}`}
-                  className={`group relative flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs transition-all ${
-                    isActive
-                      ? 'border-[#E8501C] bg-gradient-to-r from-[#F05A24] to-[#E24B18] text-white shadow-[0_4px_12px_rgba(232,80,28,0.22)]'
-                      : isCompleted
-                        ? 'border-[#D1FAE5] bg-[#ECFDF5] text-[#15803D] hover:bg-[#D1FAE5]/60'
-                        : isLocked
-                          ? 'cursor-not-allowed border-[#EAE7E1] bg-white/70 text-[#9CA3AF] opacity-75'
-                          : 'border-[#EAE7E1] bg-white text-[#374151] hover:border-[#D95B26]/50'
-                  }`}
+                  className={`group relative flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs transition-all ${isActive
+                    ? 'border-[#E8501C] bg-gradient-to-r from-[#F05A24] to-[#E24B18] text-white shadow-[0_4px_12px_rgba(232,80,28,0.22)]'
+                    : isCompleted
+                      ? 'border-[#D1FAE5] bg-[#ECFDF5] text-[#15803D] hover:bg-[#D1FAE5]/60'
+                      : isLocked
+                        ? 'cursor-not-allowed border-[#EAE7E1] bg-white/70 text-[#9CA3AF] opacity-75'
+                        : 'border-[#EAE7E1] bg-white text-[#374151] hover:border-[#D95B26]/50'
+                    }`}
                 >
                   <div className="min-w-0 pr-1">
                     <div className="font-mono text-[10px] opacity-75">{item.code}</div>
@@ -944,7 +942,7 @@ export function CompanyOnboardingPage() {
                 onClick={handleNext}
                 className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1F2937]"
               >
-                Seal & Next Bay
+                Next
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             ) : (
