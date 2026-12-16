@@ -1,0 +1,40 @@
+{
+  "name": "logistics-saas",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Enterprise Multi-Tenant Logistics SaaS Platform",
+  "packageManager": "pnpm@10.0.0",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "dev:web": "pnpm --filter @logistics/web dev",
+    "dev:api": "pnpm --filter @logistics/api dev",
+    "dev:worker": "pnpm --filter @logistics/worker dev",
+    "build": "pnpm --filter \"./packages/*\" build && pnpm --filter \"./apps/*\" build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "pnpm -r test",
+    "test:unit": "pnpm -r test:unit",
+    "test:integration": "pnpm --filter @logistics/api test:integration",
+    "db:generate": "pnpm --filter @logistics/api db:generate",
+    "db:migrate": "pnpm --filter @logistics/api db:migrate",
+    "db:migrate:deploy": "pnpm --filter @logistics/api db:migrate:deploy",
+    "db:seed": "pnpm --filter @logistics/api db:seed",
+    "docker:up": "docker compose -f infrastructure/docker/docker-compose.yml up -d",
+    "docker:down": "docker compose -f infrastructure/docker/docker-compose.yml down"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "@types/node": "^22.13.10",
+    "eslint": "^9.22.0",
+    "eslint-config-prettier": "^10.1.1",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.26.1"
+  }
+}

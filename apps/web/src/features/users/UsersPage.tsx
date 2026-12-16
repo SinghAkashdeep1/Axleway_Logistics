@@ -1,0 +1,542 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import type { LocationType, RoleSummary, TenantUserSummary } from '@logistics/shared-types';
+import { StatusBadge } from '@logistics/ui';
+import { Activity, MapPin, Pencil, UserPlus } from 'lucide-react';
+import { Card } from '@/components/ui/Card';
+import { Pagination } from '@/components/ui/Pagination';
+import { useBackendPagination } from '@/hooks/usePagination';
+import { apiRequest, ApiClientError } from '@/lib/apiClient';
+import { useAuth } from '@/features/auth/AuthContext';
+
+export function UsersPage() {
+  const { hasPermission } = useAuth();
+  const [roles, setRoles] = useState<RoleSummary[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [email, setEmail] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [middleName, setMiddleName] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+  const [selectedRoleId, setSelectedRoleId] = useState('');
+
+  const [locUserId, setLocUserId] = useState<string | null>(null);
+  const [locType, setLocType] = useState<LocationType>('HUB');
+  const [locId, setLocId] = useState('HUB-MNL-SOUTH');
+  const [locName, setLocName] = useState('Newark East Coast Sorting Hub');
+
+  const [editUserId, setEditUserId] = useState<string | null>(null);
+  const [editFirstName, setEditFirstName] = useState('');
+  const [editLastName, setEditLastName] = useState('');
+  const [editRoleIds, setEditRoleIds] = useState<string[]>([]);
+
+  const [activityUser, setActivityUser] = useState<{
+    id: string;
+    name: string;
+    logs: Array<{ id: string; action: string; resourceType: string; createdAt: string }>;
+    total: number;
+    page: number;
+    limit: number;
+  } | null>(null);
+
+  const {
+    items: users,
+    total: totalUsers,
+    page,
+    limit,
+    loading,
+    error: usersError,
+    setPage,
+    setLimit,
+    reload: reloadUsers,
+  } = useBackendPagination<TenantUserSummary>(async (nextPage, nextLimit) => {
+    const res = await apiRequest<{ items: TenantUserSummary[]; total: number }>(
+      `/users?page=${nextPage}&limit=${nextLimit}`,
+    );
+    return { items: res.data.items, total: res.data.total };
+  });
+
+  useEffect(() => {
+    if (usersError) setError(usersError);
+  }, [usersError]);
+
+  const loadRoles = useCallback(async () => {
+    try {
+      const rolesRes = await apiRequest<RoleSummary[]>('/roles');
+      setRoles(rolesRes.data);
+      if (rolesRes.data[0] && !selectedRoleId) {
+        setSelectedRoleId(rolesRes.data[0].id);
+      }
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Failed to load roles');
+    }
+  }, [selectedRoleId]);
+
+  useEffect(() => {
+    void loadRoles();
+  }, [loadRoles]);
+
+  const loadData = useCallback(async () => {
+    await Promise.all([reloadUsers(), loadRoles()]);
+  }, [reloadUsers, loadRoles]);
+
+  const handleInvite = async (e: FormEvent) => {
+    e.preventDefault();
+    setNotice(null);
+    setError(null);
+    setFormError(null);
+    if (!email.trim() || !/^\S+@\S+\.\S+$/.test(email.trim())) return setFormError('Enter a valid email address.');
+    if (!firstName.trim() || firstName.trim().length > 80) return setFormError('First name is required and must be at most 80 characters.');
+    if (middleName.trim().length > 80 || lastName.trim().length > 80) return setFormError('Middle and last names must be at most 80 characters.');
+    try {
+      const res = await apiRequest<{ user: TenantUserSummary; inviteUrl: string }>(
+        '/users/invite',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            email,
+            firstName,
+            middleName,
+            lastName,
+            roleIds: selectedRoleId ? [selectedRoleId] : [],
+          }),
+        },
+      );
+      setNotice(`Invitation created for ${res.data.user.email}. The user can set a password with this link: ${res.data.inviteUrl}`);
+      setEmail('');
+      setFirstName('');
+      setLastName('');
+      setMiddleName('');
+      await loadData();
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Invite failed');
+    }
+  };
+
+  const handleStatusToggle = async (u: TenantUserSummary) => {
+    const nextStatus = u.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+    try {
+      await apiRequest(`/users/${u.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      await loadData();
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Status update failed');
+    }
+  };
+
+  const handleAssignLocation = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!locUserId) return;
+    try {
+      await apiRequest(`/users/${locUserId}/locations`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          locations: [{ locationType: locType, locationId: locId, locationName: locName }],
+        }),
+      });
+      setLocUserId(null);
+      setNotice('Location restriction updated.');
+      await loadData();
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Location assignment failed');
+    }
+  };
+
+  const openEditUser = (u: TenantUserSummary) => {
+    setEditUserId(u.id);
+    setEditFirstName(u.firstName);
+    setEditLastName(u.lastName);
+    setEditRoleIds(u.roles.map((r) => r.id));
+  };
+
+  const handleSaveUser = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editUserId) return;
+    setError(null);
+    try {
+      await apiRequest(`/users/${editUserId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          firstName: editFirstName.trim(),
+          lastName: editLastName.trim(),
+        }),
+      });
+      if (hasPermission('users:assign')) {
+        await apiRequest(`/users/${editUserId}/roles`, {
+          method: 'PUT',
+          body: JSON.stringify({ roleIds: editRoleIds }),
+        });
+      }
+      setEditUserId(null);
+      setNotice('User profile and roles updated.');
+      await loadData();
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'User update failed');
+    }
+  };
+
+  const fetchUserActivityPage = async (userId: string, name: string, page: number, limit: number) => {
+    setError(null);
+    try {
+      const res = await apiRequest<{
+        items: Array<{ id: string; action: string; resourceType: string; createdAt: string }>;
+        total: number;
+      }>(`/users/${userId}/activity?page=${page}&limit=${limit}`);
+      setActivityUser({
+        id: userId,
+        name,
+        logs: res.data.items ?? [],
+        total: res.data.total ?? 0,
+        page,
+        limit,
+      });
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Failed to load user activity');
+    }
+  };
+
+  const loadUserActivity = async (u: TenantUserSummary) => {
+    await fetchUserActivityPage(u.id, `${u.firstName} ${u.lastName}`, 1, 10);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-[#111827]">Users & Location Access</h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Manage tenant users, role assignments, activation status, and branch/hub/warehouse/zone
+          access.
+        </p>
+      </div>
+
+      {error && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 break-all">
+          {notice}
+        </div>
+      )}
+
+      {hasPermission('users:create') && (
+        <Card title="Invite User" subtitle="Create an invited user with role assignment">
+          <form noValidate onSubmit={handleInvite} className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
+            <input
+              type="email"
+              placeholder="agent@metroexpress.us"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full min-w-0 rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
+            />
+            <input
+              type="text"
+              placeholder="First Name"
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              className="w-full min-w-0 rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
+            />
+            <input
+              type="text"
+              placeholder="Middle Name (optional)"
+              value={middleName}
+              onChange={(e) => setMiddleName(e.target.value)}
+              className="w-full min-w-0 rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
+            />
+            <input
+              type="text"
+              placeholder="Last Name (optional)"
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              className="w-full min-w-0 rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
+            />
+            <div className="flex min-w-0 gap-2 sm:col-span-2 xl:col-span-2">
+              <select
+                value={selectedRoleId}
+                onChange={(e) => setSelectedRoleId(e.target.value)}
+                className="min-w-0 flex-1 rounded-lg border border-[#EAE7E1] bg-white px-3 py-2 text-sm"
+              >
+                {roles.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="submit"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#111827] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1F2937]"
+              >
+                <UserPlus className="h-4 w-4" />
+                Invite
+              </button>
+            </div>
+          </form>
+          {formError && <p className="mt-2 text-sm text-rose-700" role="alert">{formError}</p>}
+        </Card>
+      )}
+
+      {locUserId && (
+        <Card title="Assign Location Restriction">
+          <form onSubmit={handleAssignLocation} className="grid gap-3 sm:grid-cols-4">
+            <select
+              value={locType}
+              onChange={(e) => setLocType(e.target.value as LocationType)}
+              className="rounded-lg border border-[#EAE7E1] bg-white px-3 py-2 text-sm"
+            >
+              <option value="BRANCH">BRANCH</option>
+              <option value="HUB">HUB</option>
+              <option value="WAREHOUSE">WAREHOUSE</option>
+              <option value="ZONE">ZONE</option>
+            </select>
+            <input
+              type="text"
+              required
+              value={locId}
+              onChange={(e) => setLocId(e.target.value)}
+              placeholder="Location ID"
+              className="rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
+            />
+            <input
+              type="text"
+              required
+              value={locName}
+              onChange={(e) => setLocName(e.target.value)}
+              placeholder="Location Name"
+              className="rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
+            />
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                className="rounded-full bg-[#111827] px-4 py-2 text-sm font-semibold text-white"
+              >
+                Save
+              </button>
+              <button
+                type="button"
+                onClick={() => setLocUserId(null)}
+                className="rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </Card>
+      )}
+
+      {editUserId && (
+        <Card title="Edit User Profile & Roles">
+          <form onSubmit={handleSaveUser} className="space-y-3 text-sm">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <input
+                required
+                value={editFirstName}
+                onChange={(e) => setEditFirstName(e.target.value)}
+                placeholder="First Name"
+                className="rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
+              />
+              <input
+                required
+                value={editLastName}
+                onChange={(e) => setEditLastName(e.target.value)}
+                placeholder="Last Name"
+                className="rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <p className="mb-1.5 text-xs font-medium text-slate-600">Assigned Roles</p>
+              <div className="flex flex-wrap gap-2">
+                {roles.map((r) => {
+                  const checked = editRoleIds.includes(r.id);
+                  return (
+                    <label
+                      key={r.id}
+                      className="flex items-center gap-1.5 rounded-lg border border-[#EAE7E1] px-2.5 py-1 text-xs"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setEditRoleIds((prev) =>
+                            checked ? prev.filter((id) => id !== r.id) : [...prev, r.id],
+                          )
+                        }
+                      />
+                      {r.name}
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                className="rounded-full bg-[#111827] px-4 py-2 text-xs font-semibold text-white"
+              >
+                Save User
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditUserId(null)}
+                className="rounded-lg border border-[#EAE7E1] px-3 py-2 text-xs"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </Card>
+      )}
+
+      {activityUser && (
+        <Card title={`User Activity — ${activityUser.name}`}>
+          <div className="mb-2 flex justify-end">
+            <button
+              type="button"
+              onClick={() => setActivityUser(null)}
+              className="text-xs font-medium text-slate-500 hover:text-slate-800"
+            >
+              Close
+            </button>
+          </div>
+          {activityUser.logs.length === 0 ? (
+            <p className="text-xs text-slate-500">No recent activity recorded for this user.</p>
+          ) : (
+            <>
+              <ul className="divide-y divide-[#F0EDE6] text-xs">
+                {activityUser.logs.map((log) => (
+                  <li key={log.id} className="flex justify-between py-2">
+                    <span>
+                      <strong>{log.action}</strong> ({log.resourceType})
+                    </span>
+                    <span className="text-slate-400">
+                      {new Date(log.createdAt).toLocaleString()}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <Pagination
+                page={activityUser.page}
+                limit={activityUser.limit}
+                total={activityUser.total}
+                onPageChange={(nextPage) =>
+                  void fetchUserActivityPage(
+                    activityUser.id,
+                    activityUser.name,
+                    nextPage,
+                    activityUser.limit,
+                  )
+                }
+                onLimitChange={(nextLimit) =>
+                  void fetchUserActivityPage(activityUser.id, activityUser.name, 1, nextLimit)
+                }
+                itemLabel="activity logs"
+              />
+            </>
+          )}
+        </Card>
+      )}
+
+      <Card title="Tenant Users">
+        {loading ? (
+          <p className="text-sm text-slate-500">Loading users...</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-[#EAE7E1] text-xs uppercase text-slate-500">
+                  <th className="py-2.5 pr-4">User</th>
+                  <th className="py-2.5 pr-4">Roles</th>
+                  <th className="py-2.5 pr-4">Locations</th>
+                  <th className="py-2.5 pr-4">Status</th>
+                  <th className="py-2.5">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F0EDE6]">
+                {users.map((u) => (
+                  <tr key={u.id}>
+                    <td className="py-3 pr-4">
+                      <p className="font-semibold text-[#111827]">
+                        {[u.firstName, u.middleName, u.lastName].filter(Boolean).join(' ')}
+                      </p>
+                      <p className="text-xs text-slate-500">{u.email}</p>
+                    </td>
+                    <td className="py-3 pr-4 text-xs text-slate-700">
+                      {u.roles.map((r) => r.name).join(', ') || 'No roles'}
+                    </td>
+                    <td className="py-3 pr-4 text-xs text-slate-600">
+                      {u.locations.length === 0
+                        ? 'Tenant-wide'
+                        : u.locations.map((l) => `${l.locationType}: ${l.locationName}`).join(', ')}
+                    </td>
+                    <td className="py-3 pr-4">
+                      <StatusBadge
+                        label={u.status}
+                        tone={
+                          u.status === 'ACTIVE'
+                            ? 'success'
+                            : u.status === 'INVITED'
+                              ? 'info'
+                              : 'danger'
+                        }
+                      />
+                    </td>
+                    <td className="py-3 flex flex-wrap gap-2">
+                      {hasPermission('users:update') && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => openEditUser(u)}
+                            className="inline-flex items-center gap-1 rounded-md border border-[#EAE7E1] px-2.5 py-1 text-xs font-medium hover:bg-slate-50"
+                          >
+                            <Pencil className="h-3 w-3" />
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleStatusToggle(u)}
+                            className="rounded-md border border-[#EAE7E1] px-2.5 py-1 text-xs font-medium hover:bg-slate-50"
+                          >
+                            {u.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
+                          </button>
+                        </>
+                      )}
+                      {hasPermission('users:assign') && (
+                        <button
+                          type="button"
+                          onClick={() => setLocUserId(u.id)}
+                          className="inline-flex items-center gap-1 rounded-md border border-[#EAE7E1] px-2.5 py-1 text-xs font-medium hover:bg-slate-50"
+                        >
+                          <MapPin className="h-3 w-3" />
+                          Location
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void loadUserActivity(u)}
+                        className="inline-flex items-center gap-1 rounded-md border border-[#EAE7E1] px-2.5 py-1 text-xs font-medium hover:bg-slate-50"
+                      >
+                        <Activity className="h-3 w-3" />
+                        Activity
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <Pagination
+              page={page}
+              limit={limit}
+              total={totalUsers}
+              onPageChange={setPage}
+              onLimitChange={setLimit}
+              itemLabel="users"
+            />
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}

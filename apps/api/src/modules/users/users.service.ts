@@ -1,0 +1,515 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { AuthTokenType, UserStatus } from '@prisma/client';
+import * as bcrypt from 'bcryptjs';
+import { randomBytes } from 'node:crypto';
+import * as nodemailer from 'nodemailer';
+import {
+  getDefaultFromEmail,
+  getSmtpTransportConfig,
+  isSendGridConfigured,
+  sendSendGridEmail,
+} from '@logistics/config';
+import type { TenantUserSummary } from '@logistics/shared-types';
+import { PrismaService } from '../../database/prisma.service';
+import { sha256 } from '../auth/auth.service';
+import type {
+  CreateUserDto,
+  InviteUserDto,
+  LocationAssignmentItemDto,
+  UpdateUserDto,
+} from './dto/user.dto';
+
+@Injectable()
+export class UsersService {
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly configService: ConfigService = undefined as unknown as ConfigService,
+  ) {}
+
+  async listUsers(
+    tenantId: string,
+    page = 1,
+    limit = 20,
+    search?: string,
+  ): Promise<{ items: TenantUserSummary[]; total: number; page: number; limit: number }> {
+    const safeLimit = Math.min(Math.max(limit, 1), 100);
+    const safePage = Math.max(page, 1);
+
+    const where = {
+      tenantId,
+      deletedAt: null,
+      ...(search
+        ? {
+            OR: [
+              { email: { contains: search, mode: 'insensitive' as const } },
+              { firstName: { contains: search, mode: 'insensitive' as const } },
+              { lastName: { contains: search, mode: 'insensitive' as const } },
+            ],
+          }
+        : {}),
+    };
+
+    const [rows, total] = await Promise.all([
+      this.prisma.user.findMany({
+        where,
+        skip: (safePage - 1) * safeLimit,
+        take: safeLimit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          roleAssignments: { include: { role: true } },
+          locationAssignments: true,
+        },
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+
+    return {
+      items: rows.map((u) => this.mapUser(u)),
+      total,
+      page: safePage,
+      limit: safeLimit,
+    };
+  }
+
+  async getUserById(tenantId: string, userId: string): Promise<TenantUserSummary> {
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, tenantId, deletedAt: null },
+      include: {
+        roleAssignments: { include: { role: true } },
+        locationAssignments: true,
+      },
+    });
+    if (!user) {
+      throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    }
+    return this.mapUser(user);
+  }
+
+  async createUser(
+    tenantId: string,
+    actorUserId: string,
+    dto: CreateUserDto,
+  ): Promise<TenantUserSummary> {
+    const email = dto.email.trim().toLowerCase();
+    const existing = await this.prisma.user.findFirst({
+      where: { tenantId, email, deletedAt: null },
+    });
+    if (existing) {
+      throw new ConflictException({
+        code: 'USER_EMAIL_EXISTS',
+        message: `User "${email}" already exists in this tenant`,
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(dto.password, 10);
+    const validRoles = dto.roleIds?.length
+      ? await this.prisma.role.findMany({
+          where: { id: { in: dto.roleIds }, tenantId, isActive: true },
+        })
+      : [];
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          tenantId,
+          email,
+          passwordHash,
+          firstName: dto.firstName.trim(),
+          middleName: dto.middleName?.trim() || null,
+          lastName: dto.lastName?.trim() || '',
+          phone: dto.phone?.trim() ?? null,
+          status: UserStatus.ACTIVE,
+          emailVerifiedAt: new Date(),
+        },
+      });
+
+      if (validRoles.length > 0) {
+        await tx.userRoleAssignment.createMany({
+          data: validRoles.map((r) => ({
+            tenantId,
+            userId: user.id,
+            roleId: r.id,
+          })),
+        });
+      }
+
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          actorUserId,
+          action: 'USER_CREATED',
+          resourceType: 'User',
+          resourceId: user.id,
+          metadata: { email },
+        },
+      });
+
+      return user;
+    });
+
+    return this.getUserById(tenantId, created.id);
+  }
+
+  async inviteUser(
+    tenantId: string,
+    actorUserId: string,
+    dto: InviteUserDto,
+  ): Promise<{ user: TenantUserSummary; inviteUrl?: string }> {
+    const email = dto.email.trim().toLowerCase();
+    const existing = await this.prisma.user.findFirst({
+      where: { tenantId, email, deletedAt: null },
+    });
+    if (existing) {
+      throw new ConflictException({
+        code: 'USER_EMAIL_EXISTS',
+        message: `User "${email}" already exists in this tenant`,
+      });
+    }
+
+    const rawInviteToken = randomBytes(32).toString('hex');
+    const placeholderHash = await bcrypt.hash(randomBytes(16).toString('hex'), 10);
+    const validRoles = dto.roleIds?.length
+      ? await this.prisma.role.findMany({
+          where: { id: { in: dto.roleIds }, tenantId, isActive: true },
+        })
+      : [];
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          tenantId,
+          email,
+          passwordHash: placeholderHash,
+          firstName: dto.firstName.trim(),
+          middleName: dto.middleName?.trim() || null,
+          lastName: dto.lastName?.trim() || '',
+          status: UserStatus.INVITED,
+        },
+      });
+
+      if (validRoles.length > 0) {
+        await tx.userRoleAssignment.createMany({
+          data: validRoles.map((r) => ({
+            tenantId,
+            userId: user.id,
+            roleId: r.id,
+          })),
+        });
+      }
+
+      await tx.authToken.create({
+        data: {
+          tenantId,
+          userId: user.id,
+          type: AuthTokenType.USER_INVITE,
+          tokenHash: sha256(rawInviteToken),
+          expiresAt: new Date(Date.now() + 72 * 60 * 60 * 1000),
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          actorUserId,
+          action: 'USER_INVITED',
+          resourceType: 'User',
+          resourceId: user.id,
+          metadata: { email },
+        },
+      });
+
+      return user;
+    });
+
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { name: true, branding: { select: { displayName: true } } },
+    });
+    const companyName = tenant?.branding?.displayName || tenant?.name || 'Axleway';
+    const frontendUrl = (this.configService?.get<string>('FRONTEND_URL') || 'http://localhost:5173').replace(/\/$/, '');
+    const inviteUrl = `${frontendUrl}/reset-password?token=${encodeURIComponent(rawInviteToken)}&invite=1`;
+    const inviteSubject = `Set up your ${companyName} account`;
+    const inviteText = `You have been invited to ${companyName}. Set your password within 72 hours using this link:\n\n${inviteUrl}`;
+    const smtpConfig = getSmtpTransportConfig({
+      host: this.configService?.get<string>('SMTP_HOST'),
+      port: this.configService?.get<string>('SMTP_PORT'),
+      secure: this.configService?.get<string>('SMTP_SECURE'),
+      user: this.configService?.get<string>('SMTP_USER'),
+      pass: this.configService?.get<string>('SMTP_PASS'),
+      tlsRejectUnauthorized: this.configService?.get<string>('SMTP_TLS_REJECT_UNAUTHORIZED'),
+    });
+
+    if (isSendGridConfigured()) {
+      await sendSendGridEmail({
+        to: email,
+        subject: inviteSubject,
+        text: inviteText,
+        from:
+          this.configService?.get<string>('SENDGRID_FROM_EMAIL') ||
+          this.configService?.get<string>('SMTP_FROM') ||
+          undefined,
+      });
+    } else if (smtpConfig) {
+      const transporter = nodemailer.createTransport(smtpConfig);
+      await transporter.sendMail({
+        from: this.configService?.get<string>('SMTP_FROM') || getDefaultFromEmail(),
+        to: email,
+        subject: inviteSubject,
+        text: inviteText,
+      });
+    }
+    return { user: await this.getUserById(tenantId, created.id), inviteUrl };
+  }
+
+  async updateUser(
+    tenantId: string,
+    actorUserId: string,
+    userId: string,
+    dto: UpdateUserDto,
+  ): Promise<TenantUserSummary> {
+    const existing = await this.prisma.user.findFirst({
+      where: { id: userId, tenantId, deletedAt: null },
+    });
+    if (!existing) {
+      throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    }
+
+    await this.prisma.user.update({
+      where: { id: existing.id },
+      data: {
+        firstName: dto.firstName?.trim() ?? existing.firstName,
+        middleName: dto.middleName !== undefined ? dto.middleName.trim() || null : existing.middleName,
+        lastName: dto.lastName?.trim() ?? existing.lastName,
+        phone: dto.phone !== undefined ? dto.phone.trim() || null : existing.phone,
+      },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        tenantId,
+        actorUserId,
+        action: 'USER_UPDATED',
+        resourceType: 'User',
+        resourceId: existing.id,
+      },
+    });
+
+    return this.getUserById(tenantId, existing.id);
+  }
+
+  async updateUserStatus(
+    tenantId: string,
+    actorUserId: string,
+    userId: string,
+    status: Extract<UserStatus, 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED'>,
+    reason?: string,
+  ): Promise<TenantUserSummary> {
+    if (actorUserId === userId && status !== UserStatus.ACTIVE) {
+      throw new ForbiddenException({
+        code: 'CANNOT_SUSPEND_SELF',
+        message: 'You cannot suspend or deactivate your own account',
+      });
+    }
+
+    const existing = await this.prisma.user.findFirst({
+      where: { id: userId, tenantId, deletedAt: null },
+    });
+    if (!existing) {
+      throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: existing.id },
+        data: {
+          status,
+          suspendedReason: status === UserStatus.ACTIVE ? null : (reason ?? null),
+        },
+      });
+
+      if (status !== UserStatus.ACTIVE) {
+        await tx.userSession.updateMany({
+          where: { userId: existing.id, tenantId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
+
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          actorUserId,
+          action: `USER_STATUS_${status}`,
+          resourceType: 'User',
+          resourceId: existing.id,
+          metadata: reason ? { reason } : undefined,
+        },
+      });
+    });
+
+    return this.getUserById(tenantId, existing.id);
+  }
+
+  async assignRoles(
+    tenantId: string,
+    actorUserId: string,
+    userId: string,
+    roleIds: string[],
+  ): Promise<TenantUserSummary> {
+    const existing = await this.prisma.user.findFirst({
+      where: { id: userId, tenantId, deletedAt: null },
+    });
+    if (!existing) {
+      throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    }
+
+    const roles = await this.prisma.role.findMany({
+      where: { id: { in: roleIds }, tenantId, isActive: true },
+    });
+    if (roles.length !== new Set(roleIds).size) {
+      throw new BadRequestException({
+        code: 'INVALID_ROLES',
+        message: 'One or more roles are invalid or inactive for this tenant',
+      });
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.userRoleAssignment.deleteMany({ where: { tenantId, userId: existing.id } });
+      if (roles.length > 0) {
+        await tx.userRoleAssignment.createMany({
+          data: roles.map((r) => ({ tenantId, userId: existing.id, roleId: r.id })),
+        });
+      }
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          actorUserId,
+          action: 'USER_ROLES_ASSIGNED',
+          resourceType: 'User',
+          resourceId: existing.id,
+          metadata: { roleIds },
+        },
+      });
+    });
+
+    return this.getUserById(tenantId, existing.id);
+  }
+
+  async assignLocations(
+    tenantId: string,
+    actorUserId: string,
+    userId: string,
+    locations: LocationAssignmentItemDto[],
+  ): Promise<TenantUserSummary> {
+    const existing = await this.prisma.user.findFirst({
+      where: { id: userId, tenantId, deletedAt: null },
+    });
+    if (!existing) {
+      throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.userLocationAssignment.deleteMany({ where: { tenantId, userId: existing.id } });
+      if (locations.length > 0) {
+        await tx.userLocationAssignment.createMany({
+          data: locations.map((loc) => ({
+            tenantId,
+            userId: existing.id,
+            locationType: loc.locationType,
+            locationId: loc.locationId.trim(),
+            locationName: loc.locationName.trim(),
+          })),
+        });
+      }
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          actorUserId,
+          action: 'USER_LOCATIONS_ASSIGNED',
+          resourceType: 'User',
+          resourceId: existing.id,
+          metadata: { count: locations.length },
+        },
+      });
+    });
+
+    return this.getUserById(tenantId, existing.id);
+  }
+
+  async getUserActivity(tenantId: string, userId: string) {
+    const existing = await this.prisma.user.findFirst({
+      where: { id: userId, tenantId, deletedAt: null },
+    });
+    if (!existing) {
+      throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    }
+
+    const [logins, audits] = await Promise.all([
+      this.prisma.loginActivity.findMany({
+        where: { tenantId, userId: existing.id },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+      }),
+      this.prisma.auditLog.findMany({
+        where: { tenantId, actorUserId: existing.id },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+      }),
+    ]);
+
+    return { logins, audits };
+  }
+
+  private mapUser(u: {
+    id: string;
+    tenantId: string;
+    email: string;
+    firstName: string;
+    middleName?: string | null;
+    lastName: string;
+    phone: string | null;
+    status: UserStatus;
+    emailVerifiedAt: Date | null;
+    lastLoginAt: Date | null;
+    createdAt: Date;
+    roleAssignments: Array<{ role: { id: string; code: string; name: string } }>;
+    locationAssignments: Array<{
+      id: string;
+      locationType: 'BRANCH' | 'HUB' | 'WAREHOUSE' | 'ZONE';
+      locationId: string;
+      locationName: string;
+    }>;
+  }): TenantUserSummary {
+    return {
+      id: u.id,
+      tenantId: u.tenantId,
+      email: u.email,
+      firstName: u.firstName,
+      middleName: u.middleName,
+      lastName: u.lastName,
+      phone: u.phone,
+      status: u.status,
+      emailVerifiedAt: u.emailVerifiedAt?.toISOString() ?? null,
+      lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
+      createdAt: u.createdAt.toISOString(),
+      roles: u.roleAssignments.map((a) => ({
+        id: a.role.id,
+        code: a.role.code,
+        name: a.role.name,
+      })),
+      locations: u.locationAssignments.map((l) => ({
+        id: l.id,
+        locationType: l.locationType,
+        locationId: l.locationId,
+        locationName: l.locationName,
+      })),
+    };
+  }
+}

@@ -1,0 +1,232 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-navy-950: #111827;
+  --color-navy-900: #1f2937;
+  --color-navy-800: #374151;
+  --color-brand-600: #e8501c;
+  --color-brand-500: #f05a24;
+  --color-surface-canvas: #f3f1ec;
+  --color-border-subtle: #eae7e1;
+  --color-status-success: #218765;
+  --color-status-warning: #d99a36;
+  --color-status-error: #d9534f;
+  --color-status-error-bg: #fceceb;
+  --font-sans: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: 'Spline Sans Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --brand-primary: #111827;
+  --brand-accent: #e8501c;
+}
+
+.bg-navy-grid {
+  background-color: #14283f;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.bg-canvas-dots {
+  background-color: #f4f6f9;
+  background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Shared visual system for public marketing pages (Axleway warm charcoal & safety orange). */
+.marketing-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: white;
+  background-color: #141312;
+  background-image:
+    radial-gradient(ellipse at 14% 82%, rgba(242, 92, 25, 0.2), transparent 42%),
+    radial-gradient(ellipse at 86% 12%, rgba(242, 92, 25, 0.16), transparent 44%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(135deg, #1a1816, #141312 60%, #1d1916);
+  background-size: auto, auto, 40px 40px, 40px 40px, auto;
+}
+
+.marketing-hero::before,
+.marketing-hero::after {
+  position: absolute;
+  z-index: -1;
+  content: '';
+  width: 22rem;
+  height: 22rem;
+  border-radius: 9999px;
+  filter: blur(80px);
+  opacity: 0.28;
+  pointer-events: none;
+  animation: liquid-drift 18s ease-in-out infinite alternate;
+}
+
+.marketing-hero::before {
+  top: -11rem;
+  right: 8%;
+  background: #f25c19;
+}
+
+.marketing-hero::after {
+  bottom: -14rem;
+  left: 8%;
+  background: #ea580c;
+  animation-delay: -7s;
+}
+
+.liquid-card {
+  border: 1px solid #eae6e1;
+  border-radius: 1.25rem;
+  background: #ffffff;
+  box-shadow: 0 10px 30px rgba(20, 19, 18, 0.05);
+  transition: transform 240ms ease, border-color 240ms ease, box-shadow 240ms ease;
+}
+
+.liquid-card.liquid-card-dark {
+  border-color: rgba(242, 92, 25, 0.45);
+  color: white;
+  background: linear-gradient(145deg, #1b1917, #141312);
+  box-shadow: 0 22px 56px rgba(20, 19, 18, 0.25);
+}
+
+.liquid-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(242, 92, 25, 0.38);
+  box-shadow: 0 18px 44px rgba(242, 92, 25, 0.08);
+}
+
+/* Shared operations portal surfaces and card treatment. */
+.app-portal {
+  background-color: #f3f1ec;
+  color: #111827;
+  font-family: var(--font-sans);
+}
+
+.app-portal aside {
+  border-color: #eae7e1;
+}
+
+.app-portal main {
+  min-width: 0;
+}
+
+.hero-kpi-card {
+  background:
+    radial-gradient(circle at 85% 20%, rgba(255, 255, 255, 0.22), transparent 52%),
+    linear-gradient(
+      135deg,
+      var(--brand-accent, #f05a24) 0%,
+      color-mix(in srgb, var(--brand-accent, #e04a18) 84%, #000000) 60%,
+      color-mix(in srgb, var(--brand-accent, #b9360e) 68%, #000000) 100%
+    );
+}
+
+.portal-kpi-card {
+  border-radius: 18px;
+  border: 1px solid #eae7e1;
+  background-color: #ffffff;
+  padding: 1rem;
+  box-shadow: 0 1px 3px rgba(17, 24, 39, 0.03);
+}
+
+.portal-tab-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 9999px;
+  border: 1px solid #eae7e1;
+  background-color: #ffffff;
+  padding: 0.25rem;
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.03);
+}
+
+.portal-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 9999px;
+  padding: 0.45rem 0.95rem;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #4b5563;
+  transition: all 150ms ease;
+}
+
+.portal-tab:hover {
+  background-color: #f5f3ee;
+  color: #111827;
+}
+
+.portal-tab-active {
+  background: linear-gradient(
+    135deg,
+    var(--brand-accent, #f4662c) 0%,
+    color-mix(in srgb, var(--brand-accent, #e44e1a) 84%, #000000) 100%
+  );
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--brand-accent, #e44e1a) 28%, transparent);
+}
+
+.brand-nav-active {
+  background: linear-gradient(
+    90deg,
+    var(--brand-accent, #f05a24) 0%,
+    color-mix(in srgb, var(--brand-accent, #e24b18) 86%, #000000) 100%
+  );
+  color: #ffffff;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--brand-accent, #e8501c) 26%, transparent);
+}
+
+.brand-btn-primary {
+  background-color: var(--brand-primary, #111827);
+  color: #ffffff;
+}
+
+.brand-btn-accent {
+  background-color: var(--brand-accent, #e8501c);
+  color: #ffffff;
+}
+
+.portal-tab-active:hover {
+  background: linear-gradient(135deg, #f4662c 0%, #e44e1a 58%, #ca3b0f 100%);
+  color: #ffffff;
+}
+
+.portal-pill-brand {
+  background: linear-gradient(135deg, #f05a24 0%, #e24b18 100%);
+  color: #ffffff;
+  border-radius: 9999px;
+  box-shadow: 0 4px 12px rgba(232, 80, 28, 0.22);
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.portal-pill-brand:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(232, 80, 28, 0.28);
+}
+
+@keyframes liquid-drift {
+  from { transform: translate3d(-12px, -8px, 0) scale(0.92); }
+  to { transform: translate3d(18px, 14px, 0) scale(1.08); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .marketing-hero::before,
+  .marketing-hero::after {
+    animation: none;
+  }
+}
