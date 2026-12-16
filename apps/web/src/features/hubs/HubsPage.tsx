@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { StatusBadge } from '@logistics/ui';
 import { Plus } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { GoogleMapCanvas, type GoogleMapMarker } from '@/components/maps/GoogleMapCanvas';
+import { GoogleMapCanvas, type GoogleMapMarker } from '@/components/maps/LazyGoogleMapCanvas';
 import { resolveLocationCoords } from '@/components/maps/googleMapsLoader';
 import { Card } from '@/components/ui/Card';
 import {

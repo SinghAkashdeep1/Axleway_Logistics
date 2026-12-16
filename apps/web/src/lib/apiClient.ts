@@ -1,6 +1,13 @@
 import type { ApiErrorResponse, ApiResponse } from '@logistics/shared-types';
+import { beginApiRequest } from './apiLoaderStore';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
+const DEFAULT_TIMEOUT_MS = 35_000;
+
+export interface ApiRequestOptions {
+  skipGlobalLoader?: boolean;
+  timeoutMs?: number;
+}
 
 export class ApiClientError extends Error {
   constructor(
@@ -72,68 +79,120 @@ export async function apiRequest<T>(
   path: string,
   init?: RequestInit,
   allowRefresh = true,
+  options?: ApiRequestOptions,
 ): Promise<ApiResponse<T>> {
   const correlationId = crypto.randomUUID();
   const method = (init?.method ?? 'GET').toUpperCase();
   const csrfToken = MUTATING_METHODS.has(method) ? getCsrfToken() : undefined;
 
   const hasJsonBody = init?.body !== undefined && !(init.body instanceof FormData);
+  const finishTracking = options?.skipGlobalLoader ? undefined : beginApiRequest();
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    credentials: 'include',
-    headers: {
-      ...(hasJsonBody ? { 'Content-Type': 'application/json' } : {}),
-      'x-correlation-id': correlationId,
-      ...(csrfToken ? { 'x-csrf-token': csrfToken } : {}),
-      ...(init?.headers ?? {}),
-    },
-  });
+  const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const controller = new AbortController();
+  let timedOut = false;
 
-  if (
-    response.status === 401 &&
-    allowRefresh &&
-    !path.startsWith('/auth/login') &&
-    !path.startsWith('/auth/refresh')
-  ) {
-    if (await refreshSession()) {
-      return apiRequest<T>(path, init, false);
+  const externalSignal = init?.signal;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
     }
   }
 
-  let payload: ApiResponse<T> | ApiErrorResponse | null = null;
+  const timeoutId =
+    timeoutMs > 0
+      ? setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, timeoutMs)
+      : null;
+
   try {
-    payload = (await response.json()) as ApiResponse<T> | ApiErrorResponse;
-  } catch {
-    throw new ApiClientError(
-      'INVALID_RESPONSE',
-      `Request failed with status ${response.status}`,
-      response.status,
-      correlationId,
-    );
-  }
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE}${path}`, {
+        ...init,
+        signal: controller.signal,
+        credentials: 'include',
+        headers: {
+          ...(hasJsonBody ? { 'Content-Type': 'application/json' } : {}),
+          'x-correlation-id': correlationId,
+          ...(csrfToken ? { 'x-csrf-token': csrfToken } : {}),
+          ...(init?.headers ?? {}),
+        },
+      });
+    } catch (error) {
+      if (timedOut) {
+        throw new ApiClientError(
+          'REQUEST_TIMEOUT',
+          'The server took too long to respond. Please try again.',
+          504,
+          correlationId,
+        );
+      }
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        throw error;
+      }
+      throw new ApiClientError(
+        'NETWORK_ERROR',
+        'Unable to reach the server. Please check your connection and try again.',
+        0,
+        correlationId,
+      );
+    }
 
-  if (!response.ok || !payload?.success) {
-    const errPayload = payload as ApiErrorResponse | null;
-    throw new ApiClientError(
-      errPayload?.error?.code ?? 'API_ERROR',
-      errPayload?.error?.message ?? `Request failed with status ${response.status}`,
-      response.status,
-      errPayload?.correlationId ?? correlationId,
-      errPayload?.error?.details,
-    );
-  }
+    if (
+      response.status === 401 &&
+      allowRefresh &&
+      !path.startsWith('/auth/login') &&
+      !path.startsWith('/auth/refresh')
+    ) {
+      if (await refreshSession()) {
+        return apiRequest<T>(path, init, false, options);
+      }
+    }
 
-  if (path.startsWith('/auth/logout')) {
-    setCsrfToken(undefined);
-  } else if (
-    payload.data &&
-    typeof payload.data === 'object' &&
-    'csrfToken' in payload.data &&
-    typeof (payload.data as { csrfToken?: unknown }).csrfToken === 'string'
-  ) {
-    setCsrfToken((payload.data as { csrfToken: string }).csrfToken);
-  }
+    let payload: ApiResponse<T> | ApiErrorResponse | null = null;
+    try {
+      payload = (await response.json()) as ApiResponse<T> | ApiErrorResponse;
+    } catch {
+      throw new ApiClientError(
+        'INVALID_RESPONSE',
+        `Request failed with status ${response.status}`,
+        response.status,
+        correlationId,
+      );
+    }
 
-  return payload;
+    if (!response.ok || !payload?.success) {
+      const errPayload = payload as ApiErrorResponse | null;
+      throw new ApiClientError(
+        errPayload?.error?.code ?? 'API_ERROR',
+        errPayload?.error?.message ?? `Request failed with status ${response.status}`,
+        response.status,
+        errPayload?.correlationId ?? correlationId,
+        errPayload?.error?.details,
+      );
+    }
+
+    if (path.startsWith('/auth/logout')) {
+      setCsrfToken(undefined);
+    } else if (
+      payload.data &&
+      typeof payload.data === 'object' &&
+      'csrfToken' in payload.data &&
+      typeof (payload.data as { csrfToken?: unknown }).csrfToken === 'string'
+    ) {
+      setCsrfToken((payload.data as { csrfToken: string }).csrfToken);
+    }
+
+    return payload;
+  } finally {
+    if (timeoutId !== null) clearTimeout(timeoutId);
+    if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
+    finishTracking?.();
+  }
 }

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
+import { FullScreenLoader } from '@/components/feedback/FullScreenLoader';
 import { useAuth } from './AuthContext';
 
 interface ProtectedRouteProps {
@@ -12,11 +13,7 @@ export function ProtectedRoute({ children, requiredPermissions = [] }: Protected
   const location = useLocation();
 
   if (loading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center text-sm text-slate-500">
-        Verifying authenticated session...
-      </div>
-    );
+    return <FullScreenLoader overlay message="Verifying authenticated session..." />;
   }
 
   if (!user) {

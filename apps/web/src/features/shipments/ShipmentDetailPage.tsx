@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import { StatusBadge } from '@logistics/ui';
 import { AlertTriangle, FileText, Pencil, Printer, RefreshCw, XCircle } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { GoogleMapCanvas, type GoogleMapMarker, type GoogleMapPolyline } from '@/components/maps/GoogleMapCanvas';
+import { GoogleMapCanvas, type GoogleMapMarker, type GoogleMapPolyline } from '@/components/maps/LazyGoogleMapCanvas';
 import { resolveLocationCoords } from '@/components/maps/googleMapsLoader';
 import { Card } from '@/components/ui/Card';
 import { useTrackingSocket } from '@/hooks/useTrackingSocket';

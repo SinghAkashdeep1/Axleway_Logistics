@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { GoogleMapCanvas, type GoogleMapMarker, type GoogleMapPolyline } from './GoogleMapCanvas';
+import { GoogleMapCanvas, type GoogleMapMarker, type GoogleMapPolyline } from './LazyGoogleMapCanvas';
 import { resolveLocationCoords } from './googleMapsLoader';
 
 export interface MapHubPoint {

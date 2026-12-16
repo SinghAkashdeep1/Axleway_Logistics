@@ -51,32 +51,22 @@ export function BulkImportPage() {
     return { items: res.data.items, total: res.data.total };
   });
 
-  const readCsrf = () =>
-    document.cookie
-      .split('; ')
-      .find((r) => r.startsWith('lf_csrf_token='))
-      ?.split('=')[1];
-
   const handlePreview = async (selectedFile: File) => {
     setError(null);
     setFile(selectedFile);
     const fd = new FormData();
     fd.append('file', selectedFile);
 
-    const base = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
-    const res = await fetch(`${base}/bulk-imports/preview`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'x-csrf-token': readCsrf() ?? '' },
-      body: fd,
-    });
-    const json = await res.json();
-    if (!res.ok || !json.success) {
-      setError(json.error?.message ?? 'File validation failed');
-      return;
+    try {
+      const res = await apiRequest<PreviewResponse>('/bulk-imports/preview', {
+        method: 'POST',
+        body: fd,
+      });
+      setPreview(res.data);
+      setMapping(res.data.suggestedMapping);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'File validation failed');
     }
-    setPreview(json.data);
-    setMapping(json.data.suggestedMapping);
   };
 
   const handleEnqueue = async () => {
@@ -86,22 +76,18 @@ export function BulkImportPage() {
     fd.append('columnMapping', JSON.stringify(mapping));
     fd.append('file', file);
 
-    const base = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
-    const res = await fetch(`${base}/bulk-imports/jobs`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'x-csrf-token': readCsrf() ?? '' },
-      body: fd,
-    });
-    const json = await res.json();
-    if (!res.ok || !json.success) {
-      setError(json.error?.message ?? 'Failed to enqueue import job');
-      return;
+    try {
+      const res = await apiRequest<ImportJob>('/bulk-imports/jobs', {
+        method: 'POST',
+        body: fd,
+      });
+      setPreview(null);
+      setFile(null);
+      await loadJobs();
+      await inspectJob(res.data.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to enqueue import job');
     }
-    setPreview(null);
-    setFile(null);
-    await loadJobs();
-    await inspectJob(json.data.id);
   };
 
   const inspectJob = async (jobId: string) => {

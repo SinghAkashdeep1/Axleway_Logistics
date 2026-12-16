@@ -1,25 +1,23 @@
-import { lazy, Suspense, type ComponentType } from 'react';
+import { Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { ErrorBoundary } from '@/components/feedback/ErrorBoundary';
-import { AppShell } from '@/components/layout/AppShell';
-import { MarketingLayout } from '@/components/layout/MarketingLayout';
-import { SuperAdminShell } from '@/components/layout/SuperAdminShell';
-import { LandingPage } from '@/app/LandingPage';
+import { FullScreenLoader, GlobalApiLoader } from '@/components/feedback/FullScreenLoader';
 import { AuthProvider } from '@/features/auth/AuthContext';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
 import { PlatformAdminRoute } from '@/features/auth/PlatformAdminRoute';
+import { lazyNamed } from '@/lib/lazyLoad';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function lazyNamed<T extends Record<string, ComponentType<any>>>(
-  loader: () => Promise<T>,
-  exportName: keyof T,
-) {
-  return lazy(async () => {
-    const mod = await loader();
-    return { default: mod[exportName] };
-  });
-}
+const AppShell = lazyNamed(() => import('@/components/layout/AppShell'), 'AppShell');
+const MarketingLayout = lazyNamed(
+  () => import('@/components/layout/MarketingLayout'),
+  'MarketingLayout',
+);
+const SuperAdminShell = lazyNamed(
+  () => import('@/components/layout/SuperAdminShell'),
+  'SuperAdminShell',
+);
+const LandingPage = lazyNamed(() => import('@/app/LandingPage'), 'LandingPage');
 
 const FeaturesPage = lazyNamed(
   () => import('@/features/marketing/pages/FeaturesPage'),
@@ -174,11 +172,7 @@ const ReportsAnalyticsPage = lazyNamed(
 const AuditLogsPage = lazyNamed(() => import('@/features/audit/AuditLogsPage'), 'AuditLogsPage');
 
 function RouteFallback() {
-  return (
-    <div className="flex min-h-[50vh] items-center justify-center text-sm text-slate-500">
-      Loading page...
-    </div>
-  );
+  return <FullScreenLoader overlay message="Loading page..." />;
 }
 
 export function App() {
@@ -186,6 +180,7 @@ export function App() {
     <ErrorBoundary>
       <MotionConfig reducedMotion="user">
         <AuthProvider>
+          <GlobalApiLoader />
           <BrowserRouter>
             <Suspense fallback={<RouteFallback />}>
               <Routes>

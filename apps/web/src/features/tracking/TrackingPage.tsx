@@ -4,7 +4,7 @@ import type { PublicTrackingResult } from '@logistics/shared-types';
 import { StatusBadge } from '@logistics/ui';
 import { AlertCircle, Calendar, MapPin, PackageSearch, Search } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { GoogleMapCanvas, type GoogleMapMarker, type GoogleMapPolyline } from '@/components/maps/GoogleMapCanvas';
+import { GoogleMapCanvas, type GoogleMapMarker, type GoogleMapPolyline } from '@/components/maps/LazyGoogleMapCanvas';
 import { resolveLocationCoords } from '@/components/maps/googleMapsLoader';
 import { Card } from '@/components/ui/Card';
 import { SeoHead } from '@/components/seo/SeoHead';
