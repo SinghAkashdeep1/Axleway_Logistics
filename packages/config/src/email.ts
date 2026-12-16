@@ -15,6 +15,9 @@ export interface SmtpTransportConfig {
   host: string;
   port: number;
   secure: boolean;
+  connectionTimeout: number;
+  greetingTimeout: number;
+  socketTimeout: number;
   auth?: { user: string; pass: string };
   tls?: { rejectUnauthorized: boolean };
 }
@@ -67,6 +70,9 @@ export function getSmtpTransportConfig(overrides?: {
     host,
     port,
     secure,
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 10000,
     ...(user && pass ? { auth: { user, pass } } : {}),
     ...(!rejectUnauthorized ? { tls: { rejectUnauthorized: false } } : {}),
   };

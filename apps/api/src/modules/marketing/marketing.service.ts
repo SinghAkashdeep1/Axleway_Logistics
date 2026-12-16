@@ -3,6 +3,7 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
@@ -28,6 +29,8 @@ const INQUIRY_REF_RE = /^INQ-\d{4}-\d{6}$/i;
 
 @Injectable()
 export class MarketingService {
+  private readonly logger = new Logger(MarketingService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
@@ -212,22 +215,34 @@ export class MarketingService {
     const smtpConfig = getSmtpTransportConfig();
 
     if (isSendGridConfigured()) {
-      await sendSendGridEmail({
-        to: cleanEmail,
-        subject: otpSubject,
-        text: otpText,
-      });
-      emailSent = true;
+      try {
+        await sendSendGridEmail({
+          to: cleanEmail,
+          subject: otpSubject,
+          text: otpText,
+        });
+        emailSent = true;
+      } catch (err) {
+        this.logger.warn(
+          `SendGrid OTP email failed for ${normalizedId}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
     } else if (smtpConfig) {
       const transporter = nodemailer.createTransport(smtpConfig);
 
-      await transporter.sendMail({
-        from: getDefaultFromEmail(),
-        to: cleanEmail,
-        subject: otpSubject,
-        text: otpText,
-      });
-      emailSent = true;
+      try {
+        await transporter.sendMail({
+          from: getDefaultFromEmail(),
+          to: cleanEmail,
+          subject: otpSubject,
+          text: otpText,
+        });
+        emailSent = true;
+      } catch (err) {
+        this.logger.warn(
+          `SMTP OTP email failed for ${normalizedId}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
     }
 
     return {
