@@ -36,6 +36,12 @@ export class SuperAdminController {
     return hasPaginationQuery(page, limit) ? paginateArray(items, page, limit) : items;
   }
 
+  @Get('tenants/check-slug')
+  @ApiOperation({ summary: 'Check whether a tenant slug is available' })
+  async checkSlug(@Query('slug') slug = '') {
+    return this.superAdminService.checkSlugAvailability(slug);
+  }
+
   @Get('tenants/:id')
   @ApiOperation({ summary: 'Get detailed tenant view' })
   async getTenant(@Param('id') id: string) {

@@ -153,6 +153,21 @@ export class SuperAdminService {
     return tenant;
   }
 
+  async checkSlugAvailability(rawSlug: string) {
+    const slug = rawSlug.trim().toLowerCase();
+    if (!slug) {
+      return { slug, available: false };
+    }
+    const existing = await this.prisma.tenant.findUnique({
+      where: { slug },
+      select: { id: true },
+    });
+    return {
+      slug,
+      available: !existing,
+    };
+  }
+
   async createTenant(actorUserId: string, dto: CreateTenantDto) {
     const slug = dto.slug.trim().toLowerCase();
     const existing = await this.prisma.tenant.findUnique({ where: { slug } });

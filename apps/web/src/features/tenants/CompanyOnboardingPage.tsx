@@ -205,6 +205,7 @@ export function CompanyOnboardingPage() {
   const [slugTouched, setSlugTouched] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
+  const [checkingSlug, setCheckingSlug] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [form, setForm] = useState<OnboardingForm>({
@@ -251,7 +252,33 @@ export function CompanyOnboardingPage() {
     if (error) setError(null);
   };
 
-  const handleStepSelect = (targetIdx: number) => {
+  const verifySlugAvailable = async (): Promise<boolean> => {
+    const slug = form.slug.trim();
+    setCheckingSlug(true);
+    try {
+      const res = await apiRequest<{ slug: string; available: boolean }>(
+        `/super-admin/tenants/check-slug?slug=${encodeURIComponent(slug)}`,
+      );
+      if (!res.data.available) {
+        setFieldErrors((prev) => ({
+          ...prev,
+          slug: 'This slug is already in use. Please use a different slug.',
+        }));
+        setError('Please use a different slug.');
+        return false;
+      }
+      return true;
+    } catch (err) {
+      setError(
+        err instanceof ApiClientError ? err.message : 'Unable to verify tenant slug availability.',
+      );
+      return false;
+    } finally {
+      setCheckingSlug(false);
+    }
+  };
+
+  const handleStepSelect = async (targetIdx: number) => {
     if (targetIdx > maxUnlockedStep) {
       return;
     }
@@ -262,17 +289,24 @@ export function CompanyOnboardingPage() {
         setError('Complete all required fields in the current bay before advancing.');
         return;
       }
+      if (step === 0 && !(await verifySlugAvailable())) {
+        return;
+      }
     }
     setFieldErrors({});
     setError(null);
     setStep(targetIdx);
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     const errors = validateStep(step, form);
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       setError('Please fix the highlighted fields in this bay before proceeding.');
+      return;
+    }
+
+    if (step === 0 && !(await verifySlugAvailable())) {
       return;
     }
 
@@ -939,10 +973,11 @@ export function CompanyOnboardingPage() {
             {step < ONBOARDING_STEPS.length - 1 ? (
               <button
                 type="button"
-                onClick={handleNext}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1F2937]"
+                disabled={checkingSlug}
+                onClick={() => void handleNext()}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1F2937] disabled:opacity-60"
               >
-                Next
+                {checkingSlug ? 'Checking slug...' : 'Next'}
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             ) : (
