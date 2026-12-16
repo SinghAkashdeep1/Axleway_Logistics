@@ -24,7 +24,7 @@ async function bootstrap(): Promise<void> {
   );
 
   const configService = app.get(ConfigService);
-  const port = configService.get<number>('API_PORT', 4000);
+  const port = Number(process.env.PORT) || configService.get<number>('API_PORT', 4000);
   const host = configService.get<string>('API_HOST', '0.0.0.0');
   const apiPrefix = configService.get<string>('API_PREFIX', 'api/v1');
   const corsOrigins = configService
