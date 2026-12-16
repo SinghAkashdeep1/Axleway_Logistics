@@ -3,7 +3,7 @@ import type {
   CreateInquiryResult,
   PublicTrackingResult,
 } from '@logistics/shared-types';
-import { apiRequest } from '@/lib/apiClient';
+import { ApiClientError, apiRequest } from '@/lib/apiClient';
 
 export async function submitPublicInquiry(
   payload: CreateInquiryPayload,
@@ -35,12 +35,21 @@ export async function requestPublicInquiryOtp(
   id: string,
   email: string,
 ): Promise<RequestInquiryOtpResult> {
-  const encodedId = encodeURIComponent(id.trim());
+  const trimmedId = id.trim();
+  const trimmedEmail = email.trim().toLowerCase();
+  if (!trimmedId || !trimmedEmail) {
+    throw new ApiClientError(
+      'VALIDATION_ERROR',
+      'Reference ID and submission email are required.',
+      400,
+    );
+  }
+  const encodedId = encodeURIComponent(trimmedId);
   const res = await apiRequest<RequestInquiryOtpResult>(
     `/public/inquiries/${encodedId}/request-otp`,
     {
       method: 'POST',
-      body: JSON.stringify({ email: email.trim().toLowerCase() }),
+      body: JSON.stringify({ email: trimmedEmail }),
     },
   );
   return res.data;
@@ -51,12 +60,22 @@ export async function verifyPublicInquiryOtp(
   email: string,
   otp: string,
 ): Promise<PublicInquiryStatusResult> {
-  const encodedId = encodeURIComponent(id.trim());
+  const trimmedId = id.trim();
+  const trimmedEmail = email.trim().toLowerCase();
+  const trimmedOtp = otp.trim();
+  if (!trimmedId || !trimmedEmail || !trimmedOtp) {
+    throw new ApiClientError(
+      'VALIDATION_ERROR',
+      'Reference ID, submission email, and OTP are required.',
+      400,
+    );
+  }
+  const encodedId = encodeURIComponent(trimmedId);
   const res = await apiRequest<PublicInquiryStatusResult>(
     `/public/inquiries/${encodedId}/verify-otp`,
     {
       method: 'POST',
-      body: JSON.stringify({ email: email.trim().toLowerCase(), otp: otp.trim() }),
+      body: JSON.stringify({ email: trimmedEmail, otp: trimmedOtp }),
     },
   );
   return res.data;
@@ -66,8 +85,17 @@ export async function lookupPublicInquiryStatus(
   id: string,
   email: string,
 ): Promise<PublicInquiryStatusResult> {
-  const encodedId = encodeURIComponent(id.trim());
-  const encodedEmail = encodeURIComponent(email.trim().toLowerCase());
+  const trimmedId = id.trim();
+  const trimmedEmail = email.trim().toLowerCase();
+  if (!trimmedId || !trimmedEmail) {
+    throw new ApiClientError(
+      'VALIDATION_ERROR',
+      'Reference ID and submission email are required.',
+      400,
+    );
+  }
+  const encodedId = encodeURIComponent(trimmedId);
+  const encodedEmail = encodeURIComponent(trimmedEmail);
   const res = await apiRequest<PublicInquiryStatusResult>(
     `/public/inquiries/${encodedId}/status?email=${encodedEmail}`,
   );

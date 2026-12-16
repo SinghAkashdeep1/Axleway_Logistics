@@ -115,9 +115,17 @@ export function ContactPage() {
     event.preventDefault();
     setLookupError(null);
     setLookupResult(null);
+
+    const trimmedId = lookupId.trim();
+    const trimmedEmail = lookupEmail.trim();
+    if (!trimmedId || !trimmedEmail) {
+      setLookupError('Please enter both your Reference ID and submission email.');
+      return;
+    }
+
     setLookupLoading(true);
     try {
-      const res = await requestPublicInquiryOtp(lookupId, lookupEmail);
+      const res = await requestPublicInquiryOtp(trimmedId, trimmedEmail);
       setOtpSent(true);
       setLookupOtp('');
       if (res.emailSent && res.devHint) {
@@ -144,9 +152,18 @@ export function ContactPage() {
     event.preventDefault();
     setLookupError(null);
     setLookupResult(null);
+
+    const trimmedId = lookupId.trim();
+    const trimmedEmail = lookupEmail.trim();
+    const trimmedOtp = lookupOtp.trim();
+    if (!trimmedId || !trimmedEmail || !trimmedOtp) {
+      setLookupError('Please enter your Reference ID, submission email, and 4-digit OTP.');
+      return;
+    }
+
     setLookupLoading(true);
     try {
-      const result = await verifyPublicInquiryOtp(lookupId, lookupEmail, lookupOtp);
+      const result = await verifyPublicInquiryOtp(trimmedId, trimmedEmail, trimmedOtp);
       setLookupResult(result);
     } catch (err) {
       setLookupError(
