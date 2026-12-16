@@ -57,9 +57,9 @@ export function AppShell() {
   const brandName = user?.branding?.displayName || user?.tenantName || 'Axleway';
   const subscriptionLocked = Boolean(
     user &&
-      !user.isPlatformAdmin &&
-      user.subscriptionStatus &&
-      user.subscriptionStatus !== 'ACTIVE',
+    !user.isPlatformAdmin &&
+    user.subscriptionStatus &&
+    user.subscriptionStatus !== 'ACTIVE',
   );
   const subscriptionTooltip = 'You need an active subscription to access this feature.';
 
@@ -555,22 +555,22 @@ export function AppShell() {
 
         <main className="flex-1 p-4 sm:px-6 sm:py-5">
           {subscriptionLocked && (
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
-                <div>
-                  <span className="font-semibold">
-                    Subscription Payment Required ({user?.subscriptionStatus}):
-                  </span>{' '}
-                  Complete your subscription payment to unlock Bookings, Shipments, Roles,
-                  and all operational features.
-                </div>
-                <Link
-                  to="/app/billing?tab=subscription"
-                  className="rounded-lg bg-[#E8501C] px-3 py-1.5 font-semibold text-white hover:bg-[#D44414]"
-                >
-                  Activate Subscription
-                </Link>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+              <div>
+                <span className="font-semibold">
+                  Subscription Payment Required ({user?.subscriptionStatus}):
+                </span>{' '}
+                Complete your subscription payment to unlock Bookings, Shipments, Roles,
+                and all operational features.
               </div>
-            )}
+              <Link
+                to="/app/billing?tab=subscription#available-plans"
+                className="rounded-lg bg-[#E8501C] px-3 py-1.5 font-semibold text-white hover:bg-[#D44414]"
+              >
+                Activate Subscription
+              </Link>
+            </div>
+          )}
           <Outlet key={user?.id ?? 'anon'} />
         </main>
       </div>

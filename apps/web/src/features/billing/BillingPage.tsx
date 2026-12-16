@@ -4,6 +4,7 @@ import { Pagination } from '../../components/ui/Pagination';
 import { useBackendPagination } from '../../hooks/usePagination';
 import { apiRequest } from '../../lib/apiClient';
 import { useAuth } from '../auth/AuthContext';
+import { useLocation } from 'react-router-dom';
 
 interface FinancialSummary {
   currency: string;
@@ -88,14 +89,15 @@ export const BillingPage: React.FC = () => {
   const { user, refreshUser } = useAuth();
   const subscriptionLocked = Boolean(
     user &&
-      !user.isPlatformAdmin &&
-      user.subscriptionStatus &&
-      user.subscriptionStatus !== 'ACTIVE',
+    !user.isPlatformAdmin &&
+    user.subscriptionStatus &&
+    user.subscriptionStatus !== 'ACTIVE',
   );
   const subscriptionTooltip = 'You need an active subscription to access this tab.';
   const [tab, setTab] = useState<'invoices' | 'cod' | 'payments' | 'subscription'>(
     subscriptionLocked ? 'subscription' : 'invoices',
   );
+  const location = useLocation();
   const [stripeConfigured, setStripeConfigured] = useState(false);
   const [plans, setPlans] = useState<SubscriptionPlanRow[]>([]);
   const [subscription, setSubscription] = useState<TenantSubscriptionRow | null>(null);
@@ -115,7 +117,20 @@ export const BillingPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (location.hash !== '#available-plans') return;
 
+    const scrollToPlans = () => {
+      document.getElementById('available-plans')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    };
+
+    const timer = window.setTimeout(scrollToPlans, 500);
+
+    return () => window.clearTimeout(timer);
+  }, [location.hash, loading, tab]);
   const {
     items: invoices,
     total: totalInvoices,
@@ -420,9 +435,8 @@ export const BillingPage: React.FC = () => {
               onClick={() => {
                 if (!subscriptionLocked) setTab(id);
               }}
-              className={`portal-tab ${tab === id ? 'portal-tab-active' : ''} ${
-                subscriptionLocked ? 'cursor-not-allowed opacity-50' : ''
-              }`}
+              className={`portal-tab ${tab === id ? 'portal-tab-active' : ''} ${subscriptionLocked ? 'cursor-not-allowed opacity-50' : ''
+                }`}
             >
               <TabIcon className="h-3.5 w-3.5" /> {label}
             </button>
@@ -488,67 +502,67 @@ export const BillingPage: React.FC = () => {
             </button>
           </form>
           <div className="overflow-x-auto rounded-xl border border-[#EAE7E1] bg-white shadow-sm">
-          {invoices.length === 0 ? (
-            <div className="p-8 text-center text-sm text-slate-500">No invoices generated yet.</div>
-          ) : (
-            <table className="min-w-full divide-y divide-[#EAE7E1] text-sm">
-              <thead className="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-600">
-                <tr>
-                  <th className="px-4 py-3">Invoice #</th>
-                  <th className="px-4 py-3">Customer</th>
-                  <th className="px-4 py-3">Total (USD)</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F0EDE6]">
-                {invoices.map((inv) => (
-                  <tr key={inv.id}>
-                    <td className="px-4 py-3 font-mono font-semibold">{inv.invoiceNumber}</td>
-                    <td className="px-4 py-3">{inv.customer?.name ?? 'Walk-in / Shipment'}</td>
-                    <td className="px-4 py-3 font-mono">${Number(inv.totalUsd).toFixed(2)}</td>
-                    <td className="px-4 py-3">{inv.status}</td>
-                    <td className="px-4 py-3 flex gap-2">
-                      <a
-                        href={`/api/v1/billing/invoices/${inv.id}/pdf`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded border border-[#EAE7E1] px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                      >
-                        <Receipt className="h-3.5 w-3.5" /> PDF
-                      </a>
-                      {inv.status !== 'PAID' && (
-                        <button
-                          type="button"
-                          disabled={checkoutBusyId === inv.id}
-                          onClick={() => void handleInitiatePayment(inv.id)}
-                          className="rounded bg-[#E8501C] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#D44414] disabled:opacity-60"
-                        >
-                          {checkoutBusyId === inv.id
-                            ? 'Redirecting...'
-                            : stripeConfigured
-                              ? 'Pay Now'
-                              : 'Initiate Payment (Demo)'}
-                        </button>
-                      )}
-                    </td>
+            {invoices.length === 0 ? (
+              <div className="p-8 text-center text-sm text-slate-500">No invoices generated yet.</div>
+            ) : (
+              <table className="min-w-full divide-y divide-[#EAE7E1] text-sm">
+                <thead className="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3">Invoice #</th>
+                    <th className="px-4 py-3">Customer</th>
+                    <th className="px-4 py-3">Total (USD)</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          {totalInvoices > 0 && (
-            <div className="px-4 pb-3">
-              <Pagination
-                page={invoicesPage}
-                limit={invoicesLimit}
-                total={totalInvoices}
-                onPageChange={setInvoicesPage}
-                onLimitChange={setInvoicesLimit}
-                itemLabel="invoices"
-              />
-            </div>
-          )}
+                </thead>
+                <tbody className="divide-y divide-[#F0EDE6]">
+                  {invoices.map((inv) => (
+                    <tr key={inv.id}>
+                      <td className="px-4 py-3 font-mono font-semibold">{inv.invoiceNumber}</td>
+                      <td className="px-4 py-3">{inv.customer?.name ?? 'Walk-in / Shipment'}</td>
+                      <td className="px-4 py-3 font-mono">${Number(inv.totalUsd).toFixed(2)}</td>
+                      <td className="px-4 py-3">{inv.status}</td>
+                      <td className="px-4 py-3 flex gap-2">
+                        <a
+                          href={`/api/v1/billing/invoices/${inv.id}/pdf`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 rounded border border-[#EAE7E1] px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          <Receipt className="h-3.5 w-3.5" /> PDF
+                        </a>
+                        {inv.status !== 'PAID' && (
+                          <button
+                            type="button"
+                            disabled={checkoutBusyId === inv.id}
+                            onClick={() => void handleInitiatePayment(inv.id)}
+                            className="rounded bg-[#E8501C] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#D44414] disabled:opacity-60"
+                          >
+                            {checkoutBusyId === inv.id
+                              ? 'Redirecting...'
+                              : stripeConfigured
+                                ? 'Pay Now'
+                                : 'Initiate Payment (Demo)'}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {totalInvoices > 0 && (
+              <div className="px-4 pb-3">
+                <Pagination
+                  page={invoicesPage}
+                  limit={invoicesLimit}
+                  total={totalInvoices}
+                  onPageChange={setInvoicesPage}
+                  onLimitChange={setInvoicesLimit}
+                  itemLabel="invoices"
+                />
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -779,29 +793,30 @@ export const BillingPage: React.FC = () => {
             )}
           </div>
 
-          <div className="space-y-3">
+          <div
+            id="available-plans"
+            className="space-y-3 scroll-mt-24"
+          >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h3 className="text-sm font-semibold text-[#111827]">Available Plans</h3>
               <div className="inline-flex rounded-lg border border-[#EAE7E1] bg-white p-0.5 text-xs">
                 <button
                   type="button"
                   onClick={() => setBillingInterval('MONTHLY')}
-                  className={`rounded-md px-3 py-1 font-medium ${
-                    billingInterval === 'MONTHLY'
-                      ? 'bg-[#111827] text-white'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
+                  className={`rounded-md px-3 py-1 font-medium ${billingInterval === 'MONTHLY'
+                    ? 'bg-[#111827] text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                    }`}
                 >
                   Monthly
                 </button>
                 <button
                   type="button"
                   onClick={() => setBillingInterval('ANNUAL')}
-                  className={`rounded-md px-3 py-1 font-medium ${
-                    billingInterval === 'ANNUAL'
-                      ? 'bg-[#111827] text-white'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
+                  className={`rounded-md px-3 py-1 font-medium ${billingInterval === 'ANNUAL'
+                    ? 'bg-[#111827] text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                    }`}
                 >
                   Annual
                 </button>
@@ -820,11 +835,10 @@ export const BillingPage: React.FC = () => {
                 return (
                   <div
                     key={plan.id}
-                    className={`flex flex-col justify-between rounded-xl bg-white p-5 shadow-sm ${
-                      isSameInterval
-                        ? 'border-2 border-[#E8501C] ring-2 ring-[#E8501C]/15'
-                        : 'border border-[#EAE7E1]'
-                    }`}
+                    className={`flex flex-col justify-between rounded-xl bg-white p-5 shadow-sm ${isSameInterval
+                      ? 'border-2 border-[#E8501C] ring-2 ring-[#E8501C]/15'
+                      : 'border border-[#EAE7E1]'
+                      }`}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
