@@ -38,13 +38,13 @@ export class AuthController {
     @Body() dto: LoginDto,
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
-  ): Promise<{ user: AuthUserProfile }> {
+  ): Promise<{ user: AuthUserProfile; csrfToken: string }> {
     const bundle = await this.authService.login(dto, {
       ipAddress: req.ip,
       userAgent: req.headers['user-agent'],
     });
     this.setAuthCookies(reply, bundle);
-    return { user: bundle.user };
+    return { user: bundle.user, csrfToken: bundle.csrfToken };
   }
 
   @Public()
@@ -53,7 +53,7 @@ export class AuthController {
   async refresh(
     @Req() req: FastifyRequest & { cookies?: Record<string, string | undefined> },
     @Res({ passthrough: true }) reply: FastifyReply,
-  ): Promise<{ user: AuthUserProfile }> {
+  ): Promise<{ user: AuthUserProfile; csrfToken: string }> {
     const rawRefresh = req.cookies?.[REFRESH_COOKIE];
     if (!rawRefresh) {
       throw new UnauthorizedException({
@@ -67,7 +67,7 @@ export class AuthController {
       userAgent: req.headers['user-agent'],
     });
     this.setAuthCookies(reply, bundle);
-    return { user: bundle.user };
+    return { user: bundle.user, csrfToken: bundle.csrfToken };
   }
 
   @Post('logout')
@@ -100,8 +100,12 @@ export class AuthController {
   @Get('me')
   @ApiCookieAuth()
   @ApiOperation({ summary: 'Get current authenticated user profile, roles, and permissions' })
-  async me(@CurrentUser() user: AuthUserProfile): Promise<{ user: AuthUserProfile }> {
-    return { user };
+  async me(
+    @CurrentUser() user: AuthUserProfile,
+    @Req() req: FastifyRequest & { cookies?: Record<string, string | undefined> },
+  ): Promise<{ user: AuthUserProfile; csrfToken?: string }> {
+    const csrfToken = req.cookies?.[CSRF_COOKIE];
+    return csrfToken ? { user, csrfToken } : { user };
   }
 
   @Public()
@@ -159,10 +163,11 @@ export class AuthController {
 
   private setAuthCookies(reply: FastifyReply, bundle: AuthTokensBundle): void {
     const isProd = this.configService.get<string>('NODE_ENV') === 'production';
+    const sameSite = isProd ? ('none' as const) : ('lax' as const);
 
     reply.setCookie(ACCESS_COOKIE, bundle.accessToken, {
       httpOnly: true,
-      sameSite: 'lax',
+      sameSite,
       secure: isProd,
       path: '/',
       maxAge: 15 * 60,
@@ -170,7 +175,7 @@ export class AuthController {
 
     reply.setCookie(REFRESH_COOKIE, bundle.refreshToken, {
       httpOnly: true,
-      sameSite: 'lax',
+      sameSite,
       secure: isProd,
       path: '/api/v1/auth',
       maxAge: 7 * 24 * 60 * 60,
@@ -178,7 +183,7 @@ export class AuthController {
 
     reply.setCookie(CSRF_COOKIE, bundle.csrfToken, {
       httpOnly: false,
-      sameSite: 'lax',
+      sameSite,
       secure: isProd,
       path: '/',
       maxAge: 7 * 24 * 60 * 60,
@@ -187,18 +192,20 @@ export class AuthController {
 
   private clearAuthCookies(reply: FastifyReply): void {
     const isProd = this.configService.get<string>('NODE_ENV') === 'production';
+    const sameSite = isProd ? ('none' as const) : ('lax' as const);
+
     reply.clearCookie(ACCESS_COOKIE, {
       path: '/',
-      sameSite: 'lax',
+      sameSite,
       secure: isProd,
       httpOnly: true,
     });
     reply.clearCookie(REFRESH_COOKIE, {
       path: '/api/v1/auth',
-      sameSite: 'lax',
+      sameSite,
       secure: isProd,
       httpOnly: true,
     });
-    reply.clearCookie(CSRF_COOKIE, { path: '/', sameSite: 'lax', secure: isProd, httpOnly: false });
+    reply.clearCookie(CSRF_COOKIE, { path: '/', sameSite, secure: isProd, httpOnly: false });
   }
 }

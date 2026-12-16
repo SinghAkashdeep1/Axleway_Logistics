@@ -15,10 +15,28 @@ export class ApiClientError extends Error {
   }
 }
 
+const CSRF_STORAGE_KEY = 'lf_csrf_token_fallback';
+
 function readCookie(name: string): string | undefined {
   if (typeof document === 'undefined') return undefined;
   const match = document.cookie.split('; ').find((row) => row.startsWith(`${name}=`));
   return match ? decodeURIComponent(match.split('=').slice(1).join('=')) : undefined;
+}
+
+function getCsrfToken(): string | undefined {
+  const fromCookie = readCookie('lf_csrf_token');
+  if (fromCookie) return fromCookie;
+  if (typeof sessionStorage === 'undefined') return undefined;
+  return sessionStorage.getItem(CSRF_STORAGE_KEY) ?? undefined;
+}
+
+function setCsrfToken(token: string | undefined): void {
+  if (typeof sessionStorage === 'undefined') return;
+  if (token) {
+    sessionStorage.setItem(CSRF_STORAGE_KEY, token);
+  } else {
+    sessionStorage.removeItem(CSRF_STORAGE_KEY);
+  }
 }
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -31,7 +49,16 @@ function refreshSession(): Promise<boolean> {
       credentials: 'include',
       headers: { 'x-correlation-id': crypto.randomUUID() },
     })
-      .then((response) => response.ok)
+      .then(async (response) => {
+        if (!response.ok) return false;
+        try {
+          const json = (await response.json()) as { data?: { csrfToken?: string } };
+          if (json?.data?.csrfToken) setCsrfToken(json.data.csrfToken);
+        } catch {
+          // ignore
+        }
+        return true;
+      })
       .catch(() => false)
       .finally(() => {
         refreshInFlight = null;
@@ -48,7 +75,7 @@ export async function apiRequest<T>(
 ): Promise<ApiResponse<T>> {
   const correlationId = crypto.randomUUID();
   const method = (init?.method ?? 'GET').toUpperCase();
-  const csrfToken = MUTATING_METHODS.has(method) ? readCookie('lf_csrf_token') : undefined;
+  const csrfToken = MUTATING_METHODS.has(method) ? getCsrfToken() : undefined;
 
   const hasJsonBody = init?.body !== undefined && !(init.body instanceof FormData);
 
@@ -95,6 +122,17 @@ export async function apiRequest<T>(
       errPayload?.correlationId ?? correlationId,
       errPayload?.error?.details,
     );
+  }
+
+  if (path.startsWith('/auth/logout')) {
+    setCsrfToken(undefined);
+  } else if (
+    payload.data &&
+    typeof payload.data === 'object' &&
+    'csrfToken' in payload.data &&
+    typeof (payload.data as { csrfToken?: unknown }).csrfToken === 'string'
+  ) {
+    setCsrfToken((payload.data as { csrfToken: string }).csrfToken);
   }
 
   return payload;
