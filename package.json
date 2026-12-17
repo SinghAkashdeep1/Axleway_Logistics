@@ -14,7 +14,7 @@
     "dev:api": "pnpm --filter @logistics/api dev",
     "dev:worker": "pnpm --filter @logistics/worker dev",
     "build": "pnpm --filter \"./packages/*\" build && pnpm --filter \"./apps/*\" build",
-    "typecheck": "pnpm -r typecheck",
+    "typecheck": "pnpm --filter \"./packages/*\" build && pnpm -r typecheck",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
