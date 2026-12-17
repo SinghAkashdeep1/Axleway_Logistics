@@ -634,6 +634,73 @@ export class SuperAdminService {
         });
       }
 
+      const defaultOperationalRoles: Array<{
+        code: string;
+        name: string;
+        description: string;
+        permissionCodes: string[];
+      }> = [
+        {
+          code: 'OPS_DISPATCHER',
+          name: 'Operations Dispatcher',
+          description: 'Hub dispatch, shipment assignment, and tracking operations',
+          permissionCodes: [
+            'shipments:view',
+            'shipments:create',
+            'shipments:update',
+            'shipments:assign',
+            'deliveries:view',
+            'deliveries:assign',
+            'deliveries:update',
+            'pickups:view',
+            'pickups:assign',
+            'pickups:update',
+            'agents:view',
+            'fleet:view',
+            'hubs:view',
+            'branches:view',
+            'zones:view',
+          ],
+        },
+        {
+          code: 'DELIVERY_AGENT',
+          name: 'Delivery Agent',
+          description: 'Last-mile pickup and delivery execution',
+          permissionCodes: [
+            'deliveries:view',
+            'deliveries:update',
+            'pickups:view',
+            'pickups:update',
+            'shipments:view',
+            'shipments:update',
+            'hubs:view',
+            'branches:view',
+            'zones:view',
+          ],
+        },
+      ];
+
+      for (const roleDef of defaultOperationalRoles) {
+        const createdRole = await tx.role.create({
+          data: {
+            tenantId: tenant.id,
+            code: roleDef.code,
+            name: roleDef.name,
+            description: roleDef.description,
+            isSystem: true,
+            isActive: true,
+          },
+        });
+        const matchedPerms = allPermissions.filter((p) =>
+          roleDef.permissionCodes.includes(p.code),
+        );
+        if (matchedPerms.length > 0) {
+          await tx.rolePermission.createMany({
+            data: matchedPerms.map((p) => ({ roleId: createdRole.id, permissionId: p.id })),
+          });
+        }
+      }
+
       const slugPrefix =
         tenant.slug
           .trim()

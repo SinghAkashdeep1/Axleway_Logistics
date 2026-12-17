@@ -96,7 +96,7 @@ export function UsersPage() {
     if (!firstName.trim() || firstName.trim().length > 80) return setFormError('First name is required and must be at most 80 characters.');
     if (middleName.trim().length > 80 || lastName.trim().length > 80) return setFormError('Middle and last names must be at most 80 characters.');
     try {
-      const res = await apiRequest<{ user: TenantUserSummary; inviteUrl: string }>(
+      const res = await apiRequest<{ user: TenantUserSummary; inviteUrl: string; emailSent?: boolean }>(
         '/users/invite',
         {
           method: 'POST',
@@ -111,7 +111,9 @@ export function UsersPage() {
         },
       );
       setNotice(
-        `Invitation created for ${res.data.user.email} (Employee ID: ${res.data.user.employeeId}). The user can set a password with this link: ${res.data.inviteUrl}`,
+        res.data.emailSent === false
+          ? `User ${res.data.user.email} created (Employee ID: ${res.data.user.employeeId}), but the invite email could not be sent. Share this setup link directly: ${res.data.inviteUrl}`
+          : `Invitation created for ${res.data.user.email} (Employee ID: ${res.data.user.employeeId}). The user can set a password with this link: ${res.data.inviteUrl}`,
       );
       setEmployeeId('');
       setEmail('');

@@ -93,7 +93,7 @@ export const PricingPage: React.FC = () => {
   const [calcForm, setCalcForm] = useState({
     serviceType: 'STANDARD',
     weightLbs: 7.5,
-    additionalChargeCodes: ['CHG-HANDLING'],
+    additionalChargeCodes: [] as string[],
   });
 
   const [chgForm, setChgForm] = useState({
@@ -163,9 +163,9 @@ export const PricingPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Pricing & Rate Cards (PHP)</h1>
+        <h1 className="text-2xl font-bold text-slate-900">Pricing & Rate Cards (USD)</h1>
         <p className="text-sm text-slate-600">
-          Configure versioned rate cards, additional surcharges, and test deterministic PHP pricing.
+          Configure versioned rate cards, additional surcharges, and test deterministic USD pricing.
         </p>
       </div>
 
@@ -368,6 +368,45 @@ export const PricingPage: React.FC = () => {
                 className="w-full rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
               />
             </div>
+            {charges.length > 0 && (
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-600">
+                  Additional Charges
+                </label>
+                <div className="space-y-1.5 rounded-lg border border-[#EAE7E1] bg-slate-50 p-2.5">
+                  {charges.map((ch) => {
+                    const checked = calcForm.additionalChargeCodes.includes(ch.code);
+                    return (
+                      <label
+                        key={ch.id}
+                        className="flex cursor-pointer items-center justify-between gap-2 text-xs text-slate-700"
+                      >
+                        <span className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => {
+                              setCalcForm((prev) => ({
+                                ...prev,
+                                additionalChargeCodes: e.target.checked
+                                  ? [...prev.additionalChargeCodes, ch.code]
+                                  : prev.additionalChargeCodes.filter((c) => c !== ch.code),
+                              }));
+                            }}
+                          />
+                          <span className="font-medium">{ch.name}</span>
+                        </span>
+                        <span className="text-slate-500">
+                          {ch.chargeType === 'FIXED'
+                            ? `$${Number(ch.amountUsd).toFixed(2)}`
+                            : `${Number(ch.amountUsd)}%`}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <button
               type="submit"
               className="w-full rounded-lg bg-[#E8501C] py-2 text-sm font-semibold text-white hover:bg-[#D44414]"

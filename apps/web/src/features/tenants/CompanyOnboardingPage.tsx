@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { BusinessType } from '@logistics/shared-types';
 import { isValidInternationalPhone } from '@logistics/validation';
@@ -12,11 +12,13 @@ import {
   CheckCircle2,
   Container,
   Lock,
+  RotateCcw,
   ShieldCheck,
 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { PhoneInput } from '@/components/ui/PhoneInput';
 import { apiRequest, ApiClientError } from '@/lib/apiClient';
+import { DEFAULT_BRAND_ACCENT, DEFAULT_BRAND_PRIMARY } from '@/lib/brandingTheme';
 import {
   BRANDING_DISPLAY_NAME_MAX_LENGTH,
   validateBrandingDisplayName,
@@ -208,6 +210,17 @@ export function CompanyOnboardingPage() {
   const [submitting, setSubmitting] = useState(false);
   const [checkingSlug, setCheckingSlug] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [availablePlans, setAvailablePlans] = useState<
+    Array<{
+      id: string;
+      code: string;
+      name: string;
+      monthlyShipmentLimit: number;
+      maxBranches: number;
+      maxUsers: number;
+      isActive?: boolean;
+    }>
+  >([]);
 
   const [form, setForm] = useState<OnboardingForm>({
     companyName: prefill?.companyName ?? '',
@@ -252,6 +265,50 @@ export function CompanyOnboardingPage() {
     });
     if (error) setError(null);
   };
+
+  useEffect(() => {
+    let active = true;
+    apiRequest<
+      Array<{
+        id: string;
+        code: string;
+        name: string;
+        monthlyShipmentLimit: number;
+        maxBranches: number;
+        maxUsers: number;
+        isActive?: boolean;
+      }>
+    >('/super-admin/plans')
+      .then((res) => {
+        if (!active) return;
+        const plans = (res.data ?? []).filter((p) => p.isActive !== false);
+        setAvailablePlans(plans);
+        if (plans.length > 0) {
+          setForm((prev) => {
+            const matched = plans.find(
+              (p) =>
+                p.name.toLowerCase() === prev.planName.trim().toLowerCase() ||
+                p.code.toLowerCase() === prev.planName.trim().toLowerCase(),
+            );
+            const target = matched ?? (!prefill?.planName ? plans[0] : undefined);
+            if (!target) return prev;
+            return {
+              ...prev,
+              planName: target.name,
+              monthlyShipmentLimit: target.monthlyShipmentLimit,
+              maxBranches: target.maxBranches,
+              maxUsers: target.maxUsers,
+            };
+          });
+        }
+      })
+      .catch(() => {
+        // Keep default fallback if plans cannot be loaded
+      });
+    return () => {
+      active = false;
+    };
+  }, [prefill?.planName]);
 
   const verifySlugAvailable = async (): Promise<boolean> => {
     const slug = form.slug.trim();
@@ -765,23 +822,92 @@ export function CompanyOnboardingPage() {
                   </div>
                 </div>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">Primary Color</label>
-                <input
-                  type="color"
-                  value={form.primaryColor}
-                  onChange={(e) => update({ primaryColor: e.target.value })}
-                  className="mt-1 h-10 w-full rounded-lg border border-[#EAE7E1] p-1"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">Accent Color</label>
-                <input
-                  type="color"
-                  value={form.accentColor}
-                  onChange={(e) => update({ accentColor: e.target.value })}
-                  className="mt-1 h-10 w-full rounded-lg border border-[#EAE7E1] p-1"
-                />
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Primary Color
+                    </label>
+                    <div className="mt-1 flex items-center gap-2">
+                      <input
+                        type="color"
+                        value={form.primaryColor}
+                        onChange={(e) => update({ primaryColor: e.target.value })}
+                        className="h-10 w-14 shrink-0 cursor-pointer rounded-lg border border-[#EAE7E1] p-1"
+                      />
+                      <input
+                        type="text"
+                        value={form.primaryColor}
+                        onChange={(e) => update({ primaryColor: e.target.value })}
+                        className="w-full rounded-lg border border-[#EAE7E1] px-2.5 py-2 font-mono text-xs uppercase"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Accent Color
+                    </label>
+                    <div className="mt-1 flex items-center gap-2">
+                      <input
+                        type="color"
+                        value={form.accentColor}
+                        onChange={(e) => update({ accentColor: e.target.value })}
+                        className="h-10 w-14 shrink-0 cursor-pointer rounded-lg border border-[#EAE7E1] p-1"
+                      />
+                      <input
+                        type="text"
+                        value={form.accentColor}
+                        onChange={(e) => update({ accentColor: e.target.value })}
+                        className="w-full rounded-lg border border-[#EAE7E1] px-2.5 py-2 font-mono text-xs uppercase"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#EAE7E1] bg-[#FAF9F7] px-3 py-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="flex items-center gap-1">
+                      <span
+                        className="h-4 w-4 rounded-full border border-black/10"
+                        style={{ backgroundColor: DEFAULT_BRAND_PRIMARY }}
+                      />
+                      <span
+                        className="h-4 w-4 rounded-full border border-black/10"
+                        style={{ backgroundColor: DEFAULT_BRAND_ACCENT }}
+                      />
+                    </span>
+                    <span className="text-xs font-medium text-slate-700">
+                      Platform Default Theme
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      update({
+                        primaryColor: DEFAULT_BRAND_PRIMARY,
+                        accentColor: DEFAULT_BRAND_ACCENT,
+                      })
+                    }
+                    disabled={
+                      form.primaryColor.toLowerCase() === DEFAULT_BRAND_PRIMARY.toLowerCase() &&
+                      form.accentColor.toLowerCase() === DEFAULT_BRAND_ACCENT.toLowerCase()
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#EAE7E1] bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-default disabled:border-emerald-200 disabled:bg-emerald-50 disabled:text-emerald-700"
+                  >
+                    {form.primaryColor.toLowerCase() === DEFAULT_BRAND_PRIMARY.toLowerCase() &&
+                    form.accentColor.toLowerCase() === DEFAULT_BRAND_ACCENT.toLowerCase() ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" />
+                        Default Selected
+                      </>
+                    ) : (
+                      <>
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Use Default
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -834,11 +960,41 @@ export function CompanyOnboardingPage() {
                 <label className="block text-xs font-semibold text-slate-700">
                   Subscription Plan *
                 </label>
-                <input
-                  value={form.planName}
-                  onChange={(e) => update({ planName: e.target.value })}
-                  className={inputClass('planName')}
-                />
+                {availablePlans.length > 0 ? (
+                  <select
+                    value={form.planName}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const matched = availablePlans.find((p) => p.name === val);
+                      update({
+                        planName: val,
+                        ...(matched
+                          ? {
+                              monthlyShipmentLimit: matched.monthlyShipmentLimit,
+                              maxBranches: matched.maxBranches,
+                              maxUsers: matched.maxUsers,
+                            }
+                          : {}),
+                      });
+                    }}
+                    className={inputClass('planName')}
+                  >
+                    {!availablePlans.some((p) => p.name === form.planName) && form.planName && (
+                      <option value={form.planName}>{form.planName}</option>
+                    )}
+                    {availablePlans.map((p) => (
+                      <option key={p.id} value={p.name}>
+                        {p.name} ({p.code})
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    value={form.planName}
+                    onChange={(e) => update({ planName: e.target.value })}
+                    className={inputClass('planName')}
+                  />
+                )}
                 {fieldErrors.planName && (
                   <p className="mt-1 text-xs text-rose-600">{fieldErrors.planName}</p>
                 )}

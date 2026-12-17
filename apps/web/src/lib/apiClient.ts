@@ -114,6 +114,7 @@ export async function apiRequest<T>(
     let response: Response;
     try {
       response = await fetch(`${API_BASE}${path}`, {
+        cache: init?.cache ?? 'no-store',
         ...init,
         signal: controller.signal,
         credentials: 'include',
