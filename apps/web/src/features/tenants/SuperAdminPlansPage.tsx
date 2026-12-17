@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { CreditCard, Pencil, Plus, Receipt, RefreshCw, X } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useToast } from '@/components/feedback/ToastContext';

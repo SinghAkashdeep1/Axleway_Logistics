@@ -192,7 +192,6 @@ export function GoogleMapCanvas({
     });
 
     fitBounds();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [useGoogle, markers, polylines, mapType]);
 
   // Free OpenStreetMap + Leaflet mode (no API key / no billing required)
@@ -277,7 +276,6 @@ export function GoogleMapCanvas({
     }
 
     fitBounds();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [useGoogle, markers, polylines, mapType]);
 
   // Cleanup Leaflet instance on unmount

@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { Settings } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useBannerToasts } from '@/components/feedback/ToastContext';
