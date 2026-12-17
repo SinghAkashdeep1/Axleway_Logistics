@@ -39,6 +39,7 @@ interface TenantDetail {
   }>;
   users?: Array<{
     id: string;
+    employeeId: string;
     email: string;
     firstName: string;
     lastName: string;
@@ -733,12 +734,19 @@ export function SuperAdminTenantDetailPage() {
             <ul className="divide-y divide-[#F0EDE6] text-xs">
               {tenant.users.map((u) => (
                 <li key={u.id} className="flex items-center justify-between py-2.5">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2.5">
                     <Users className="h-4 w-4 text-slate-400" />
                     <div>
-                      <p className="font-semibold text-slate-800">
-                        {u.firstName} {u.lastName}
-                      </p>
+                      <div className="flex items-center gap-2">
+                        <p className="font-semibold text-slate-800">
+                          {u.firstName} {u.lastName}
+                        </p>
+                        {u.employeeId && (
+                          <span className="rounded-md border border-[#FADAC6] bg-[#FEF3EB] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#D95B26]">
+                            {u.employeeId}
+                          </span>
+                        )}
+                      </div>
                       <p className="text-slate-500">{u.email}</p>
                     </div>
                   </div>

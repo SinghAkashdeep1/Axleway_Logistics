@@ -338,6 +338,7 @@ model User {
   phone           String?    @db.VarChar(32)
   status          UserStatus @default(ACTIVE)
   isPlatformAdmin Boolean    @default(false) @map("is_platform_admin")
+  parentUserId    String?    @map("parent_user_id") @db.Uuid
   emailVerifiedAt DateTime?  @map("email_verified_at")
   suspendedReason String?    @map("suspended_reason") @db.VarChar(255)
   lastLoginAt     DateTime?  @map("last_login_at")
@@ -346,6 +347,8 @@ model User {
   deletedAt       DateTime?  @map("deleted_at")
 
   tenant              Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parentUser          User?                    @relation("UserHierarchy", fields: [parentUserId], references: [id], onDelete: SetNull)
+  childUsers          User[]                   @relation("UserHierarchy")
   roleAssignments     UserRoleAssignment[]
   locationAssignments UserLocationAssignment[]
   sessions            UserSession[]
@@ -355,6 +358,7 @@ model User {
 
   @@unique([tenantId, email])
   @@index([tenantId, status])
+  @@index([tenantId, parentUserId])
   @@index([email])
   @@map("users")
 }

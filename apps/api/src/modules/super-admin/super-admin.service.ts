@@ -122,6 +122,85 @@ export class SuperAdminService {
     });
   }
 
+  async listUsers(filters?: { search?: string; tenantId?: string; status?: string }) {
+    const search = filters?.search?.trim();
+    const tenantId = filters?.tenantId?.trim();
+    const status = filters?.status?.trim().toUpperCase();
+
+    const validStatuses = new Set<string>(Object.values(UserStatus));
+    const where: Record<string, unknown> = {
+      deletedAt: null,
+      isPlatformAdmin: false,
+      tenant: { slug: { not: 'lakasflow-platform' } },
+    };
+
+    if (tenantId) {
+      where.tenantId = tenantId;
+    }
+    if (status && validStatuses.has(status)) {
+      where.status = status as UserStatus;
+    }
+    if (search) {
+      where.OR = [
+        { employeeId: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } },
+        { firstName: { contains: search, mode: 'insensitive' } },
+        { lastName: { contains: search, mode: 'insensitive' } },
+        { tenant: { name: { contains: search, mode: 'insensitive' } } },
+        { tenant: { slug: { contains: search, mode: 'insensitive' } } },
+      ];
+    }
+
+    const users = await this.prisma.user.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        employeeId: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        phone: true,
+        status: true,
+        lastLoginAt: true,
+        createdAt: true,
+        tenant: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            businessType: true,
+            status: true,
+          },
+        },
+        roleAssignments: {
+          select: {
+            role: {
+              select: {
+                code: true,
+                name: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return users.map((u) => ({
+      id: u.id,
+      employeeId: u.employeeId,
+      email: u.email,
+      firstName: u.firstName,
+      lastName: u.lastName,
+      phone: u.phone,
+      status: u.status,
+      lastLoginAt: u.lastLoginAt,
+      createdAt: u.createdAt,
+      tenant: u.tenant,
+      roles: u.roleAssignments.map((ra) => ra.role),
+    }));
+  }
+
   async getTenantDetail(tenantId: string) {
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
@@ -135,6 +214,7 @@ export class SuperAdminService {
         users: {
           select: {
             id: true,
+            employeeId: true,
             email: true,
             firstName: true,
             lastName: true,

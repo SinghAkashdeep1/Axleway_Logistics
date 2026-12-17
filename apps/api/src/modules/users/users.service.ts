@@ -17,7 +17,7 @@ import {
   isSendGridConfigured,
   sendSendGridEmail,
 } from '@logistics/config';
-import type { TenantUserSummary } from '@logistics/shared-types';
+import type { AuthUserProfile, TenantUserSummary } from '@logistics/shared-types';
 import { PrismaService } from '../../database/prisma.service';
 import { SequenceService } from '../../database/sequence.service';
 import { sha256 } from '../auth/auth.service';
@@ -43,13 +43,21 @@ export class UsersService {
     page = 1,
     limit = 20,
     search?: string,
+    actor?: AuthUserProfile,
   ): Promise<{ items: TenantUserSummary[]; total: number; page: number; limit: number }> {
     const safeLimit = Math.min(Math.max(limit, 1), 100);
     const safePage = Math.max(page, 1);
 
-    const where = {
+    let scopedIds: string[] | undefined;
+    if (actor && !this.isRootTenantAdmin(actor)) {
+      const descendants = await this.getDescendantUserIds(tenantId, actor.id);
+      scopedIds = [actor.id, ...descendants];
+    }
+
+    const where: Prisma.UserWhereInput = {
       tenantId,
       deletedAt: null,
+      ...(scopedIds ? { id: { in: scopedIds } } : {}),
       ...(search
         ? {
             OR: [
@@ -69,6 +77,9 @@ export class UsersService {
         take: safeLimit,
         orderBy: { createdAt: 'desc' },
         include: {
+          parentUser: {
+            select: { id: true, employeeId: true, firstName: true, lastName: true },
+          },
           roleAssignments: { include: { role: true } },
           locationAssignments: true,
         },
@@ -84,10 +95,18 @@ export class UsersService {
     };
   }
 
-  async getUserById(tenantId: string, userId: string): Promise<TenantUserSummary> {
+  async getUserById(
+    tenantId: string,
+    userId: string,
+    actor?: AuthUserProfile,
+  ): Promise<TenantUserSummary> {
+    await this.assertCanAccessUser(tenantId, userId, actor, { allowSelf: true });
     const user = await this.prisma.user.findFirst({
       where: { id: userId, tenantId, deletedAt: null },
       include: {
+        parentUser: {
+          select: { id: true, employeeId: true, firstName: true, lastName: true },
+        },
         roleAssignments: { include: { role: true } },
         locationAssignments: true,
       },
@@ -105,12 +124,12 @@ export class UsersService {
   ): Promise<TenantUserSummary> {
     const email = dto.email.trim().toLowerCase();
     const existing = await this.prisma.user.findFirst({
-      where: { tenantId, email, deletedAt: null },
+      where: { tenantId, email },
     });
     if (existing) {
       throw new ConflictException({
         code: 'USER_EMAIL_EXISTS',
-        message: `User "${email}" already exists in this tenant`,
+        message: `User "${email}" already exists in this organization`,
       });
     }
 
@@ -126,6 +145,7 @@ export class UsersService {
       const user = await tx.user.create({
         data: {
           tenantId,
+          parentUserId: actorUserId,
           employeeId,
           email,
           passwordHash,
@@ -184,12 +204,12 @@ export class UsersService {
   ): Promise<{ user: TenantUserSummary; inviteUrl?: string }> {
     const email = dto.email.trim().toLowerCase();
     const existing = await this.prisma.user.findFirst({
-      where: { tenantId, email, deletedAt: null },
+      where: { tenantId, email },
     });
     if (existing) {
       throw new ConflictException({
         code: 'USER_EMAIL_EXISTS',
-        message: `User "${email}" already exists in this tenant`,
+        message: `User "${email}" already exists in this organization`,
       });
     }
 
@@ -206,6 +226,7 @@ export class UsersService {
       const user = await tx.user.create({
         data: {
           tenantId,
+          parentUserId: actorUserId,
           employeeId,
           email,
           passwordHash: placeholderHash,
@@ -307,7 +328,9 @@ export class UsersService {
     actorUserId: string,
     userId: string,
     dto: UpdateUserDto,
+    actor?: AuthUserProfile,
   ): Promise<TenantUserSummary> {
+    await this.assertCanAccessUser(tenantId, userId, actor, { allowSelf: true });
     const existing = await this.prisma.user.findFirst({
       where: { id: userId, tenantId, deletedAt: null },
     });
@@ -356,6 +379,7 @@ export class UsersService {
     userId: string,
     status: Extract<UserStatus, 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED'>,
     reason?: string,
+    actor?: AuthUserProfile,
   ): Promise<TenantUserSummary> {
     if (actorUserId === userId && status !== UserStatus.ACTIVE) {
       throw new ForbiddenException({
@@ -363,6 +387,7 @@ export class UsersService {
         message: 'You cannot suspend or deactivate your own account',
       });
     }
+    await this.assertCanAccessUser(tenantId, userId, actor, { allowSelf: false });
 
     const existing = await this.prisma.user.findFirst({
       where: { id: userId, tenantId, deletedAt: null },
@@ -422,7 +447,9 @@ export class UsersService {
     actorUserId: string,
     userId: string,
     roleIds: string[],
+    actor?: AuthUserProfile,
   ): Promise<TenantUserSummary> {
+    await this.assertCanAccessUser(tenantId, userId, actor, { allowSelf: false });
     const existing = await this.prisma.user.findFirst({
       where: { id: userId, tenantId, deletedAt: null },
     });
@@ -479,7 +506,9 @@ export class UsersService {
     actorUserId: string,
     userId: string,
     locations: LocationAssignmentItemDto[],
+    actor?: AuthUserProfile,
   ): Promise<TenantUserSummary> {
+    await this.assertCanAccessUser(tenantId, userId, actor, { allowSelf: false });
     const existing = await this.prisma.user.findFirst({
       where: { id: userId, tenantId, deletedAt: null },
     });
@@ -527,7 +556,8 @@ export class UsersService {
     return this.getUserById(tenantId, existing.id);
   }
 
-  async getUserActivity(tenantId: string, userId: string) {
+  async getUserActivity(tenantId: string, userId: string, actor?: AuthUserProfile) {
+    await this.assertCanAccessUser(tenantId, userId, actor, { allowSelf: true });
     const existing = await this.prisma.user.findFirst({
       where: { id: userId, tenantId, deletedAt: null },
     });
@@ -613,6 +643,63 @@ export class UsersService {
     });
   }
 
+  private isRootTenantAdmin(actor?: AuthUserProfile): boolean {
+    return (
+      !actor ||
+      actor.isPlatformAdmin ||
+      actor.roles.some((r) => r.code === 'COMPANY_ADMIN')
+    );
+  }
+
+  private async getDescendantUserIds(tenantId: string, rootUserId: string): Promise<Set<string>> {
+    const rows = await this.prisma.user.findMany({
+      where: { tenantId, deletedAt: null },
+      select: { id: true, parentUserId: true },
+    });
+    const childrenByParent = new Map<string, string[]>();
+    for (const row of rows) {
+      if (!row.parentUserId) continue;
+      const list = childrenByParent.get(row.parentUserId);
+      if (list) {
+        list.push(row.id);
+      } else {
+        childrenByParent.set(row.parentUserId, [row.id]);
+      }
+    }
+
+    const descendants = new Set<string>();
+    const queue: string[] = [rootUserId];
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      const children = childrenByParent.get(current) ?? [];
+      for (const childId of children) {
+        if (!descendants.has(childId) && childId !== rootUserId) {
+          descendants.add(childId);
+          queue.push(childId);
+        }
+      }
+    }
+    return descendants;
+  }
+
+  private async assertCanAccessUser(
+    tenantId: string,
+    targetUserId: string,
+    actor?: AuthUserProfile,
+    options?: { allowSelf?: boolean },
+  ): Promise<void> {
+    if (this.isRootTenantAdmin(actor)) return;
+    if (options?.allowSelf && actor!.id === targetUserId) return;
+
+    const descendants = await this.getDescendantUserIds(tenantId, actor!.id);
+    if (!descendants.has(targetUserId)) {
+      throw new ForbiddenException({
+        code: 'USER_HIERARCHY_FORBIDDEN',
+        message: 'You can only view or manage users in your child hierarchy',
+      });
+    }
+  }
+
   private mapUser(u: {
     id: string;
     tenantId: string;
@@ -626,6 +713,13 @@ export class UsersService {
     emailVerifiedAt: Date | null;
     lastLoginAt: Date | null;
     createdAt: Date;
+    parentUserId?: string | null;
+    parentUser?: {
+      id: string;
+      employeeId: string;
+      firstName: string;
+      lastName: string;
+    } | null;
     roleAssignments: Array<{ role: { id: string; code: string; name: string } }>;
     locationAssignments: Array<{
       id: string;
@@ -647,6 +741,15 @@ export class UsersService {
       emailVerifiedAt: u.emailVerifiedAt?.toISOString() ?? null,
       lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
       createdAt: u.createdAt.toISOString(),
+      parentUserId: u.parentUserId ?? null,
+      parentUser: u.parentUser
+        ? {
+            id: u.parentUser.id,
+            employeeId: u.parentUser.employeeId,
+            firstName: u.parentUser.firstName,
+            lastName: u.parentUser.lastName,
+          }
+        : null,
       roles: u.roleAssignments.map((a) => ({
         id: a.role.id,
         code: a.role.code,

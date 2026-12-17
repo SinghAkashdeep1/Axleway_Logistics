@@ -103,4 +103,85 @@ describe('Phase 3 — Super Admin, Company & Branch Isolation', () => {
       NotFoundException,
     );
   });
+
+  it('SuperAdminService.getTenantDetail selects employeeId on tenant users', async () => {
+    const findUnique = jest.fn().mockResolvedValue({
+      id: 't1',
+      name: 'MetroExpress',
+      users: [
+        {
+          id: 'u1',
+          employeeId: 'MET-0001',
+          email: 'admin@metro.test',
+          firstName: 'Alex',
+          lastName: 'Admin',
+          status: 'ACTIVE',
+          createdAt: new Date(),
+        },
+      ],
+    });
+    const prisma = {
+      tenant: { findUnique },
+    } as unknown as PrismaService;
+
+    const service = new SuperAdminService(prisma);
+    const detail = await service.getTenantDetail('t1');
+
+    expect(findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          users: expect.objectContaining({
+            select: expect.objectContaining({ employeeId: true }),
+          }),
+        }),
+      }),
+    );
+    expect(detail.users[0]?.employeeId).toBe('MET-0001');
+  });
+
+  it('SuperAdminService.listUsers returns users with employeeId, tenant, and roles', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: 'u1',
+        employeeId: 'MET-0001',
+        email: 'admin@metro.test',
+        firstName: 'Alex',
+        lastName: 'Admin',
+        phone: '+12125550140',
+        status: 'ACTIVE',
+        lastLoginAt: null,
+        createdAt: new Date(),
+        tenant: {
+          id: 't1',
+          name: 'MetroExpress',
+          slug: 'metroexpress',
+          businessType: 'COURIER',
+          status: 'ACTIVE',
+        },
+        roleAssignments: [{ role: { code: 'COMPANY_ADMIN', name: 'Company Administrator' } }],
+      },
+    ]);
+    const prisma = {
+      user: { findMany },
+    } as unknown as PrismaService;
+
+    const service = new SuperAdminService(prisma);
+    const users = await service.listUsers({ search: 'MET-0001' });
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          deletedAt: null,
+          isPlatformAdmin: false,
+          OR: expect.any(Array),
+        }),
+      }),
+    );
+    expect(users).toHaveLength(1);
+    expect(users[0]).toMatchObject({
+      employeeId: 'MET-0001',
+      tenant: { name: 'MetroExpress' },
+      roles: [{ code: 'COMPANY_ADMIN', name: 'Company Administrator' }],
+    });
+  });
 });

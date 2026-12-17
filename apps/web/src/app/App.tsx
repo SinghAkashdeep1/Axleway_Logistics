@@ -98,6 +98,10 @@ const SuperAdminTenantDetailPage = lazyNamed(
   () => import('@/features/tenants/SuperAdminTenantDetailPage'),
   'SuperAdminTenantDetailPage',
 );
+const SuperAdminUsersPage = lazyNamed(
+  () => import('@/features/tenants/SuperAdminUsersPage'),
+  'SuperAdminUsersPage',
+);
 const SuperAdminInquiriesPage = lazyNamed(
   () => import('@/features/tenants/SuperAdminInquiriesPage'),
   'SuperAdminInquiriesPage',
@@ -215,6 +219,7 @@ export function App() {
                   <Route index element={<SuperAdminDashboardPage />} />
                   <Route path="tenants" element={<SuperAdminTenantsPage />} />
                   <Route path="tenants/:id" element={<SuperAdminTenantDetailPage />} />
+                  <Route path="users" element={<SuperAdminUsersPage />} />
                   <Route path="inquiries" element={<SuperAdminInquiriesPage />} />
                   <Route path="onboarding" element={<CompanyOnboardingPage />} />
                   <Route path="plans" element={<SuperAdminPlansPage />} />
