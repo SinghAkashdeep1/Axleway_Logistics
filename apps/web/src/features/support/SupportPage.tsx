@@ -3,6 +3,7 @@ import { LifeBuoy, Lock, MessageSquare, Plus, Search } from 'lucide-react';
 import { Pagination } from '../../components/ui/Pagination';
 import { useBackendPagination } from '../../hooks/usePagination';
 import { apiRequest } from '../../lib/apiClient';
+import { useBannerToasts } from '../../components/feedback/ToastContext';
 
 interface TicketRow {
   id: string;
@@ -40,6 +41,7 @@ export const SupportPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useBannerToasts(error, setError);
 
   const {
     items: tickets,
@@ -188,14 +190,8 @@ export const SupportPage: React.FC = () => {
         </button>
       </div>
 
-      {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-          {error}
-        </div>
-      )}
-
       {showCreate && (
-        <form
+        <form noValidate
           onSubmit={handleCreate}
           className="grid grid-cols-1 gap-4 rounded-xl border border-[#EAE7E1] bg-white p-5 shadow-sm md:grid-cols-2"
         >
@@ -384,7 +380,7 @@ export const SupportPage: React.FC = () => {
                     </div>
                   ))}
                 </div>
-                <form onSubmit={handleAddComment} className="space-y-2">
+                <form noValidate onSubmit={handleAddComment} className="space-y-2">
                   <textarea
                     rows={2}
                     placeholder="Add reply or internal investigation note..."

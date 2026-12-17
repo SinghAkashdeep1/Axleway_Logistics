@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  formatPhoneAsYouType,
   getCountryOptions,
   getDialCode,
   getPhonePlaceholder,
+  isValidInternationalPhone,
   splitPhoneByCountry,
   type CountryCode,
 } from '@logistics/validation';
@@ -68,7 +70,10 @@ export function PhoneInput({
   const safeValue = typeof value === 'string' ? value : '';
   const initial = splitPhoneByCountry(safeValue, defaultCountry);
   const [selectedCountry, setSelectedCountry] = useState<CountryCode>(initial.country);
-  const [nationalInput, setNationalInput] = useState<string>(initial.nationalNumber);
+  const [nationalInput, setNationalInput] = useState<string>(() =>
+    formatPhoneAsYouType(initial.nationalNumber, initial.country),
+  );
+  const [touched, setTouched] = useState(false);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
 
@@ -83,7 +88,12 @@ export function PhoneInput({
     }
     const parsed = splitPhoneByCountry(trimmed, selectedCountry);
     setSelectedCountry(parsed.country);
-    setNationalInput(parsed.nationalNumber);
+    const formatted = formatPhoneAsYouType(parsed.nationalNumber, parsed.country);
+    setNationalInput((prev) => {
+      const prevDigits = prev.replace(/\D/g, '');
+      const nextDigits = parsed.nationalNumber.replace(/\D/g, '');
+      return prevDigits === nextDigits && prev ? prev : formatted;
+    });
   }, [safeValue]);
 
   useEffect(() => {
@@ -129,29 +139,29 @@ export function PhoneInput({
     setSelectedCountry(newCountry);
     setOpen(false);
     setSearch('');
-    const cleaned = nationalInput.trim();
-    if (cleaned) {
-      onChange(`${getDialCode(newCountry)} ${cleaned}`);
+    const formatted = formatPhoneAsYouType(nationalInput, newCountry);
+    setNationalInput(formatted);
+    const digits = formatted.replace(/\D/g, '');
+    if (digits) {
+      onChange(`${getDialCode(newCountry)} ${formatted}`);
     }
   };
 
   const handleNumberChange = (raw: string) => {
     if (raw.trim().startsWith('+')) {
       const parsed = splitPhoneByCountry(raw, selectedCountry);
+      const formatted = formatPhoneAsYouType(parsed.nationalNumber, parsed.country);
       setSelectedCountry(parsed.country);
-      setNationalInput(parsed.nationalNumber);
-      onChange(
-        parsed.nationalNumber.trim()
-          ? `${getDialCode(parsed.country)} ${parsed.nationalNumber.trim()}`
-          : '',
-      );
+      setNationalInput(formatted);
+      const digits = formatted.replace(/\D/g, '');
+      onChange(digits ? `${getDialCode(parsed.country)} ${formatted}` : '');
       return;
     }
 
-    const sanitized = raw.replace(/[^\d\s()-]/g, '');
-    setNationalInput(sanitized);
-    const trimmed = sanitized.trim();
-    onChange(trimmed ? `${getDialCode(selectedCountry)} ${trimmed}` : '');
+    const formatted = formatPhoneAsYouType(raw, selectedCountry);
+    setNationalInput(formatted);
+    const digits = formatted.replace(/\D/g, '');
+    onChange(digits ? `${getDialCode(selectedCountry)} ${formatted}` : '');
   };
 
   const examplePlaceholder = getPhonePlaceholder(selectedCountry);
@@ -160,10 +170,19 @@ export function PhoneInput({
     : `e.g. ${examplePlaceholder}`;
 
   const currentDialCode = getDialCode(selectedCountry);
+  const digitsEntered = nationalInput.replace(/\D/g, '');
+  const isPhoneValid =
+    digitsEntered.length > 0 &&
+    isValidInternationalPhone(`${currentDialCode} ${nationalInput}`, selectedCountry);
+  const showLiveError =
+    !hasError && digitsEntered.length > 0 && !isPhoneValid && (touched || digitsEntered.length >= 6);
 
-  const wrapperStateClass = hasError
-    ? 'border-rose-400 bg-rose-50/20 focus-within:border-rose-500 focus-within:ring-2 focus-within:ring-rose-500/15'
-    : 'border-[#EAE7E1] bg-white focus-within:border-[#E8501C] focus-within:ring-2 focus-within:ring-[#E8501C]/15';
+  const wrapperStateClass =
+    hasError || showLiveError
+      ? 'border-rose-400 bg-rose-50/20 focus-within:border-rose-500 focus-within:ring-2 focus-within:ring-rose-500/15'
+      : isPhoneValid
+        ? 'border-emerald-400 bg-white focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/15'
+        : 'border-[#EAE7E1] bg-white focus-within:border-[#E8501C] focus-within:ring-2 focus-within:ring-[#E8501C]/15';
 
   const buttonPadding = compact ? 'px-2.5 py-1.5 text-xs' : 'px-3 py-2 text-sm';
   const inputPadding = compact ? 'px-2.5 py-1.5 text-xs' : 'px-3 py-2 text-sm';
@@ -196,13 +215,20 @@ export function PhoneInput({
           required={required}
           disabled={disabled}
           aria-label={ariaLabel}
-          aria-invalid={hasError}
+          aria-invalid={hasError || showLiveError}
           value={nationalInput}
           onChange={(e) => handleNumberChange(e.target.value)}
+          onBlur={() => setTouched(true)}
           placeholder={effectivePlaceholder}
           className={`min-w-0 flex-1 bg-transparent text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 ${inputPadding}`}
         />
       </div>
+
+      {showLiveError && (
+        <p className="mt-1 text-[11px] text-rose-600">
+          Enter a valid {selectedCountry} phone number (e.g. {examplePlaceholder}).
+        </p>
+      )}
 
       {open && (
         <div

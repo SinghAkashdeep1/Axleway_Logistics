@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { AlertCircle } from 'lucide-react';
+import { useToast } from '@/components/feedback/ToastContext';
 import { ApiClientError } from '@/lib/apiClient';
 
 export interface ParsedApiError {
@@ -47,25 +49,12 @@ export function ValidationAlert({
   error: string | null;
   details?: string[];
 }) {
-  if (!error) return null;
-  return (
-    <div
-      role="alert"
-      className="rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-3.5 text-xs text-[#111827]"
-    >
-      <div className="flex items-start gap-2.5">
-        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#D9534F]" />
-        <div className="space-y-1">
-          <p className="font-semibold text-[#D9534F]">{error}</p>
-          {details.length > 0 && (
-            <ul className="list-disc space-y-0.5 pl-4 text-slate-700">
-              {details.map((item, idx) => (
-                <li key={idx}>{item}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </div>
-    </div>
-  );
+  const toast = useToast();
+
+  useEffect(() => {
+    if (!error) return;
+    toast.error(error, details.length > 0 ? details.join(' • ') : undefined);
+  }, [error, details, toast]);
+
+  return null;
 }

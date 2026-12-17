@@ -192,7 +192,6 @@ export function GoogleMapCanvas({
     });
 
     fitBounds();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [useGoogle, markers, polylines, mapType]);
 
   // Free OpenStreetMap + Leaflet mode (no API key / no billing required)
@@ -277,7 +276,6 @@ export function GoogleMapCanvas({
     }
 
     fitBounds();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [useGoogle, markers, polylines, mapType]);
 
   // Cleanup Leaflet instance on unmount
@@ -355,7 +353,7 @@ export function GoogleMapCanvas({
 
         <div className="flex flex-wrap items-center gap-2">
           {showSearch && (
-            <form onSubmit={(e) => void handleGeocodeSearch(e)} className="flex items-center gap-1">
+            <form noValidate onSubmit={(e) => void handleGeocodeSearch(e)} className="flex items-center gap-1">
               <div className="relative">
                 <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
                 <input

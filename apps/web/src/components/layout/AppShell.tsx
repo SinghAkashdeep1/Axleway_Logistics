@@ -59,7 +59,8 @@ export function AppShell() {
     user &&
     !user.isPlatformAdmin &&
     user.subscriptionStatus &&
-    user.subscriptionStatus !== 'ACTIVE',
+    user.subscriptionStatus !== 'ACTIVE' &&
+    user.subscriptionStatus !== 'TRIAL',
   );
   const subscriptionTooltip = 'You need an active subscription to access this feature.';
 
@@ -517,7 +518,7 @@ export function AppShell() {
 
           <div className="flex items-center gap-2">
             {hasPermission('shipments:view') && (
-              <form onSubmit={handleSearchSubmit} className="relative hidden sm:block">
+              <form noValidate onSubmit={handleSearchSubmit} className="relative hidden sm:block">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9CA3AF]" />
                 <input
                   type="search"

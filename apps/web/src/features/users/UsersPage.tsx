@@ -3,6 +3,7 @@ import type { LocationType, RoleSummary, TenantUserSummary } from '@logistics/sh
 import { StatusBadge } from '@logistics/ui';
 import { Activity, MapPin, Pencil, UserPlus } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
+import { useBannerToasts } from '@/components/feedback/ToastContext';
 import { Pagination } from '@/components/ui/Pagination';
 import { useBackendPagination } from '@/hooks/usePagination';
 import { apiRequest, ApiClientError } from '@/lib/apiClient';
@@ -13,6 +14,7 @@ export function UsersPage() {
   const [roles, setRoles] = useState<RoleSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useBannerToasts(error, setError, notice, setNotice);
 
   const [employeeId, setEmployeeId] = useState('');
   const [email, setEmail] = useState('');
@@ -222,17 +224,6 @@ export function UsersPage() {
         </p>
       </div>
 
-      {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 break-all">
-          {notice}
-        </div>
-      )}
-
       {hasPermission('users:create') && (
         <Card title="Invite User" subtitle="Create an invited user with one or more role assignments">
           <form noValidate onSubmit={handleInvite} className="space-y-3">
@@ -316,7 +307,7 @@ export function UsersPage() {
 
       {locUserId && (
         <Card title="Assign Location Restriction">
-          <form onSubmit={handleAssignLocation} className="grid gap-3 sm:grid-cols-4">
+          <form noValidate onSubmit={handleAssignLocation} className="grid gap-3 sm:grid-cols-4">
             <select
               value={locType}
               onChange={(e) => setLocType(e.target.value as LocationType)}
@@ -364,7 +355,7 @@ export function UsersPage() {
 
       {editUserId && (
         <Card title="Edit User Profile & Roles">
-          <form onSubmit={handleSaveUser} className="space-y-3 text-sm">
+          <form noValidate onSubmit={handleSaveUser} className="space-y-3 text-sm">
             <div className="grid gap-3 sm:grid-cols-2">
               <input
                 required
@@ -551,10 +542,14 @@ export function UsersPage() {
                         <button
                           type="button"
                           onClick={() => openEditUser(u)}
-                          className="inline-flex items-center gap-1 rounded-md border border-[#EAE7E1] px-2.5 py-1 text-xs font-medium hover:bg-slate-50"
+                          title="Edit user"
+                          aria-label={`Edit ${u.firstName} ${u.lastName}`}
+                          className="group relative inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#EAE7E1] text-slate-700 hover:bg-slate-50"
                         >
-                          <Pencil className="h-3 w-3" />
-                          Edit
+                          <Pencil className="h-3.5 w-3.5" />
+                          <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-slate-900 px-2 py-0.5 text-[10px] font-medium text-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
+                            Edit
+                          </span>
                         </button>
                       )}
                       {hasPermission('users:update') && (

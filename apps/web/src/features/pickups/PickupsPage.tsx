@@ -3,6 +3,7 @@ import { StatusBadge } from '@logistics/ui';
 import { isValidInternationalPhone } from '@logistics/validation';
 import { Plus } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { useBannerToasts } from '@/components/feedback/ToastContext';
 import { GoogleMapCanvas, type GoogleMapMarker } from '@/components/maps/LazyGoogleMapCanvas';
 import { resolveLocationCoords } from '@/components/maps/googleMapsLoader';
 import { Card } from '@/components/ui/Card';
@@ -41,6 +42,7 @@ export function PickupsPage() {
   const [postalCode, setPostalCode] = useState('10001');
   const [scheduledAt, setScheduledAt] = useState('');
   const [error, setError] = useState<string | null>(null);
+  useBannerToasts(error, setError);
 
   const {
     items: pickups,
@@ -71,8 +73,20 @@ export function PickupsPage() {
   const createPickup = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (!customerName.trim()) {
+      setError('Customer name is required.');
+      return;
+    }
     if (!isValidInternationalPhone(contactPhone)) {
       setError('Enter a valid contact phone number for the selected country.');
+      return;
+    }
+    if (!pickupAddress.trim()) {
+      setError('Pickup address is required.');
+      return;
+    }
+    if (!city.trim() || !state.trim() || !postalCode.trim()) {
+      setError('City, state, and postal code are required.');
       return;
     }
     try {
@@ -155,14 +169,8 @@ export function PickupsPage() {
         breadcrumbs={[{ label: 'Operations', to: '/dashboard' }, { label: 'Pickups' }]}
       />
 
-      {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
-          {error}
-        </div>
-      )}
-
       <Card title="Create Pickup Request">
-        <form onSubmit={createPickup} className="grid gap-3 sm:grid-cols-3">
+        <form noValidate onSubmit={createPickup} className="grid gap-3 sm:grid-cols-3">
           <input
             required
             placeholder="Customer Name"
@@ -198,24 +206,29 @@ export function PickupsPage() {
             onChange={(e) => setState(e.target.value)}
             className="rounded-lg border border-[#EAE7E1] px-3 py-2 text-xs"
           />
-          <div className="flex gap-2">
-            <input
-              required
-              placeholder="Postal"
-              value={postalCode}
-              onChange={(e) => setPostalCode(e.target.value)}
-              className="w-24 rounded-lg border border-[#EAE7E1] px-3 py-2 text-xs"
-            />
-            <input
-              type="datetime-local"
-              title="Scheduled Pickup Time"
-              value={scheduledAt}
-              onChange={(e) => setScheduledAt(e.target.value)}
-              className="flex-1 rounded-lg border border-[#EAE7E1] px-2 py-2 text-xs"
-            />
+          <input
+            required
+            placeholder="Postal"
+            value={postalCode}
+            onChange={(e) => setPostalCode(e.target.value)}
+            className="rounded-lg border border-[#EAE7E1] px-3 py-2 text-xs"
+          />
+          <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-3">
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-medium text-slate-600 whitespace-nowrap">
+                Scheduled Time:
+              </label>
+              <input
+                type="datetime-local"
+                title="Scheduled Pickup Time"
+                value={scheduledAt}
+                onChange={(e) => setScheduledAt(e.target.value)}
+                className="rounded-lg border border-[#EAE7E1] px-3 py-2 text-xs"
+              />
+            </div>
             <button
               type="submit"
-              className="inline-flex items-center justify-center gap-1 rounded-full bg-[#111827] px-3 py-2 text-xs font-semibold text-white"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#111827] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1F2937]"
             >
               <Plus className="h-3.5 w-3.5" /> Request Pickup
             </button>

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { isValidInternationalPhone } from '@logistics/validation';
 import { RotateCcw, Truck } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { useBannerToasts } from '@/components/feedback/ToastContext';
 import { Card } from '@/components/ui/Card';
 import { PhoneInput } from '@/components/ui/PhoneInput';
 import { apiRequest, ApiClientError } from '@/lib/apiClient';
@@ -21,6 +22,7 @@ export function CompanyProfileBrandingPage() {
   const { user, refreshUser } = useAuth();
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useBannerToasts(error, setError, notice, setNotice);
   const [previewFailed, setPreviewFailed] = useState(false);
   const [brandingErrors, setBrandingErrors] = useState<{
     displayName?: string;
@@ -154,20 +156,9 @@ export function CompanyProfileBrandingPage() {
         backTo={{ label: 'Back to Dashboard', to: '/dashboard' }}
       />
 
-      {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
-          {notice}
-        </div>
-      )}
-
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Company Profile">
-          <form onSubmit={saveProfile} className="space-y-3">
+          <form noValidate onSubmit={saveProfile} className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold">Company Name</label>
@@ -241,7 +232,7 @@ export function CompanyProfileBrandingPage() {
         </Card>
 
         <Card title="Customer-Facing Branding">
-          <form onSubmit={saveBranding} className="space-y-3">
+          <form noValidate onSubmit={saveBranding} className="space-y-3">
             <div>
               <div className="flex items-center justify-between">
                 <label className="block text-xs font-semibold">

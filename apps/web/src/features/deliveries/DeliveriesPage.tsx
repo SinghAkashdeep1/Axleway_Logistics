@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { Link } from 'react-router-dom';
 import { StatusBadge } from '@logistics/ui';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { useToast } from '@/components/feedback/ToastContext';
 import { GoogleMapCanvas, type GoogleMapMarker } from '@/components/maps/LazyGoogleMapCanvas';
 import { resolveLocationCoords } from '@/components/maps/googleMapsLoader';
 import { Card } from '@/components/ui/Card';
@@ -47,6 +48,7 @@ interface AgentOption {
 
 export function DeliveriesPage() {
   const { hasPermission } = useAuth();
+  const toast = useToast();
   const [kpis, setKpis] = useState<DeliveryKpis | null>(null);
   const [shipments, setShipments] = useState<ShipmentOption[]>([]);
   const [agents, setAgents] = useState<AgentOption[]>([]);
@@ -54,8 +56,6 @@ export function DeliveriesPage() {
   const [selectedShipmentId, setSelectedShipmentId] = useState('');
   const [selectedAgentId, setSelectedAgentId] = useState('');
   const [batchCode, setBatchCode] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const {
     items: assignments,
@@ -101,8 +101,14 @@ export function DeliveriesPage() {
 
   const handleAssign = async (e: FormEvent) => {
     e.preventDefault();
-    setError(null);
-    setNotice(null);
+    if (!selectedShipmentId) {
+      toast.error('Please select a shipment to assign.');
+      return;
+    }
+    if (!selectedAgentId) {
+      toast.error('Please select a delivery agent.');
+      return;
+    }
     try {
       await apiRequest('/deliveries/assign', {
         method: 'POST',
@@ -112,32 +118,31 @@ export function DeliveriesPage() {
           batchCode: batchCode || undefined,
         }),
       });
-      setNotice('Delivery assigned successfully.');
+      toast.success('Delivery assigned successfully.');
       setBatchCode('');
       await load();
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Assignment failed');
+      toast.error(err instanceof ApiClientError ? err.message : 'Assignment failed');
     }
   };
 
   const handleReassign = async (shipmentId: string, newAgentId: string) => {
     if (!newAgentId) return;
-    setError(null);
     try {
       await apiRequest('/deliveries/reassign', {
         method: 'POST',
         body: JSON.stringify({ shipmentId, newAgentId }),
       });
-      setNotice('Delivery reassigned.');
+      toast.success('Delivery reassigned.');
       await load();
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Reassignment failed');
+      toast.error(err instanceof ApiClientError ? err.message : 'Reassignment failed');
     }
   };
 
   const handleRedeliver = async (shipmentId: string) => {
     await apiRequest(`/deliveries/${shipmentId}/redeliver`, { method: 'POST' });
-    setNotice('Redelivery scheduled.');
+    toast.success('Redelivery scheduled.');
     await load();
   };
 
@@ -150,7 +155,7 @@ export function DeliveriesPage() {
         reason: 'Max delivery attempts reached',
       }),
     });
-    setNotice('Return-to-Origin initiated.');
+    toast.success('Return-to-Origin initiated.');
     await load();
   };
 
@@ -182,24 +187,16 @@ export function DeliveriesPage() {
         </div>
       )}
 
-      {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
-          {notice}
-        </div>
-      )}
-
       <Card title="Assign Shipment to Delivery Agent">
-        <form onSubmit={handleAssign} className="grid gap-3 sm:grid-cols-4">
+        <form noValidate onSubmit={handleAssign} className="grid gap-3 sm:grid-cols-4">
           <select
             value={selectedShipmentId}
             onChange={(e) => setSelectedShipmentId(e.target.value)}
             className="rounded-lg border border-[#EAE7E1] bg-white px-3 py-2 text-xs"
           >
+            <option value="">
+              {shipments.length === 0 ? '-- No shipments available --' : '-- Select Shipment --'}
+            </option>
             {shipments.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.trackingNumber} ({s.status})
@@ -211,6 +208,9 @@ export function DeliveriesPage() {
             onChange={(e) => setSelectedAgentId(e.target.value)}
             className="rounded-lg border border-[#EAE7E1] bg-white px-3 py-2 text-xs"
           >
+            <option value="">
+              {agents.length === 0 ? '-- No active agents available --' : '-- Select Delivery Agent --'}
+            </option>
             {agents.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.fullName} ({a.agentCode})
@@ -302,7 +302,13 @@ export function DeliveriesPage() {
                   <td className="py-3 pr-4">
                     <StatusBadge label={a.shipment.status} tone="info" />
                   </td>
-                  <td className="py-3 flex gap-2">
+                  <td className="py-3 flex flex-wrap gap-2">
+                    <Link
+                      to={`/app/shipments/${a.shipment.id}`}
+                      className="rounded border border-[#EAE7E1] px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      View
+                    </Link>
                     {(a.shipment.status === 'DELIVERY_FAILED' ||
                       a.shipment.status === 'FAILED_DELIVERY') && (
                       <>

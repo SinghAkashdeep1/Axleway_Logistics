@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
+import { useBannerToasts } from '@/components/feedback/ToastContext';
 import { Pagination } from '@/components/ui/Pagination';
 import { useBackendPagination } from '@/hooks/usePagination';
 import { apiRequest, ApiClientError } from '@/lib/apiClient';
@@ -132,6 +133,7 @@ export function RolesPage() {
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useBannerToasts(error, setError, notice, setNotice);
   const [fieldError, setFieldError] = useState<string | null>(null);
 
   const {
@@ -382,17 +384,6 @@ export function RolesPage() {
         </p>
       </div>
 
-      {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
-          {notice}
-        </div>
-      )}
-
       {hasPermission('roles:create') && (
         <Card title="Create Custom Role">
           <form noValidate onSubmit={handleCreateRole} className="grid gap-3 sm:grid-cols-3">
@@ -498,10 +489,14 @@ export function RolesPage() {
                               setError(err instanceof ApiClientError ? err.message : 'Role update failed');
                             }
                           }}
-                          className="inline-flex items-center gap-1 rounded-md border border-[#EAE7E1] px-2.5 py-1 text-xs font-medium hover:bg-slate-50"
+                          title="Edit role"
+                          aria-label={`Edit ${r.name}`}
+                          className="group relative inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#EAE7E1] text-slate-700 hover:bg-slate-50"
                         >
-                          <Pencil className="h-3 w-3" />
-                          Edit
+                          <Pencil className="h-3.5 w-3.5" />
+                          <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-slate-900 px-2 py-0.5 text-[10px] font-medium text-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
+                            Edit
+                          </span>
                         </button>
                         <button
                           type="button"

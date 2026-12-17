@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Banknote, CreditCard, FileText, Layers, Receipt } from 'lucide-react';
 import { Pagination } from '../../components/ui/Pagination';
 import { useBackendPagination } from '../../hooks/usePagination';
-import { apiRequest } from '../../lib/apiClient';
+import { apiRequest, downloadApiFile } from '../../lib/apiClient';
+import { useBannerToasts } from '../../components/feedback/ToastContext';
 import { useAuth } from '../auth/AuthContext';
 import { useLocation } from 'react-router-dom';
 
@@ -91,7 +92,8 @@ export const BillingPage: React.FC = () => {
     user &&
     !user.isPlatformAdmin &&
     user.subscriptionStatus &&
-    user.subscriptionStatus !== 'ACTIVE',
+    user.subscriptionStatus !== 'ACTIVE' &&
+    user.subscriptionStatus !== 'TRIAL',
   );
   const subscriptionTooltip = 'You need an active subscription to access this tab.';
   const [tab, setTab] = useState<'invoices' | 'cod' | 'payments' | 'subscription'>(
@@ -117,6 +119,7 @@ export const BillingPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useBannerToasts(error, setError, notice, setNotice);
   useEffect(() => {
     if (location.hash !== '#available-plans') return;
 
@@ -324,7 +327,14 @@ export const BillingPage: React.FC = () => {
 
   const handleCreateInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newInvShipmentId) return;
+    if (!newInvShipmentId) {
+      setError('Please select a shipment to generate an invoice.');
+      return;
+    }
+    if (newInvSubtotal && (Number.isNaN(Number(newInvSubtotal)) || Number(newInvSubtotal) < 0)) {
+      setError('Override subtotal must be a valid non-negative amount.');
+      return;
+    }
     try {
       setError(null);
       await apiRequest('/billing/invoices', {
@@ -345,7 +355,14 @@ export const BillingPage: React.FC = () => {
 
   const handleCollectCod = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!codCollectShipmentId || !codCollectAmount) return;
+    if (!codCollectShipmentId) {
+      setError('Please select a COD shipment.');
+      return;
+    }
+    if (!codCollectAmount || Number.isNaN(Number(codCollectAmount)) || Number(codCollectAmount) <= 0) {
+      setError('Please enter a valid collected amount greater than 0.');
+      return;
+    }
     try {
       setError(null);
       await apiRequest('/billing/cod/collect', {
@@ -374,17 +391,6 @@ export const BillingPage: React.FC = () => {
           Shipment invoicing, Cash-on-Delivery reconciliation, and adapter-based payment tracking.
         </p>
       </div>
-
-      {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="rounded-lg border border-[#FADAC6] bg-[#FEF3EB] px-4 py-3 text-sm text-[#D95B26]">
-          {notice}
-        </div>
-      )}
 
       {summary && (
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
@@ -468,6 +474,7 @@ export const BillingPage: React.FC = () => {
       {tab === 'invoices' && (
         <div className="space-y-4">
           <form
+            noValidate
             onSubmit={handleCreateInvoice}
             className="flex flex-wrap items-center gap-2 rounded-xl border border-[#EAE7E1] bg-white p-4 text-xs shadow-sm"
           >
@@ -523,14 +530,18 @@ export const BillingPage: React.FC = () => {
                       <td className="px-4 py-3 font-mono">${Number(inv.totalUsd).toFixed(2)}</td>
                       <td className="px-4 py-3">{inv.status}</td>
                       <td className="px-4 py-3 flex gap-2">
-                        <a
-                          href={`/api/v1/billing/invoices/${inv.id}/pdf`}
-                          target="_blank"
-                          rel="noreferrer"
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void downloadApiFile(
+                              `/billing/invoices/${inv.id}/pdf`,
+                              `${inv.invoiceNumber || 'invoice'}.pdf`,
+                            ).catch((err) => setError(err instanceof Error ? err.message : 'Failed to download invoice'))
+                          }
                           className="inline-flex items-center gap-1 rounded border border-[#EAE7E1] px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                         >
                           <Receipt className="h-3.5 w-3.5" /> PDF
-                        </a>
+                        </button>
                         {inv.status !== 'PAID' && (
                           <button
                             type="button"
@@ -570,6 +581,7 @@ export const BillingPage: React.FC = () => {
       {tab === 'cod' && (
         <div className="space-y-3">
           <form
+            noValidate
             onSubmit={handleCollectCod}
             className="flex flex-wrap items-center gap-2 rounded-xl border border-[#EAE7E1] bg-white p-4 text-xs shadow-sm"
           >
@@ -773,15 +785,19 @@ export const BillingPage: React.FC = () => {
 
               <div className="flex items-center gap-2">
                 {subInvoices[0] && (
-                  <a
-                    href={`/api/v1/subscriptions/invoices/${subInvoices[0].id}/pdf`}
-                    target="_blank"
-                    rel="noreferrer"
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void downloadApiFile(
+                        `/subscriptions/invoices/${subInvoices[0].id}/pdf`,
+                        `${subInvoices[0].invoiceNumber || 'subscription-invoice'}.pdf`,
+                      ).catch((err) => setError(err instanceof Error ? err.message : 'Failed to download invoice'))
+                    }
                     className="inline-flex items-center gap-1.5 rounded-lg border border-[#EAE7E1] bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
                   >
                     <Receipt className="h-3.5 w-3.5 text-[#E8501C]" />
                     Download Latest Invoice
-                  </a>
+                  </button>
                 )}
               </div>
             </div>
@@ -923,14 +939,18 @@ export const BillingPage: React.FC = () => {
                         {new Date(inv.periodEnd).toLocaleDateString()}
                       </td>
                       <td className="px-4 py-3">
-                        <a
-                          href={`/api/v1/subscriptions/invoices/${inv.id}/pdf`}
-                          target="_blank"
-                          rel="noreferrer"
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void downloadApiFile(
+                              `/subscriptions/invoices/${inv.id}/pdf`,
+                              `${inv.invoiceNumber || 'subscription-invoice'}.pdf`,
+                            ).catch((err) => setError(err instanceof Error ? err.message : 'Failed to download invoice'))
+                          }
                           className="inline-flex items-center gap-1 rounded border border-[#EAE7E1] px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                         >
                           <Receipt className="h-3.5 w-3.5 text-[#E8501C]" /> PDF
-                        </a>
+                        </button>
                       </td>
                     </tr>
                   ))}

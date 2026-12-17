@@ -173,25 +173,30 @@ export function DashboardPage() {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.22 }}
-                className="hero-kpi-card rounded-[18px] p-4 text-white shadow-[0_6px_18px_rgba(224,74,24,0.22)]"
+                className="hero-kpi-card rounded-[18px] text-white shadow-[0_6px_18px_rgba(224,74,24,0.22)] transition-transform hover:-translate-y-0.5"
               >
-                <div className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-white/20 text-white">
-                    <Box className="h-3.5 w-3.5" />
-                  </span>
-                  <span className="text-[12px] font-medium text-white/90">Total Shipments</span>
-                </div>
-                <div className="mt-3 flex items-baseline gap-2">
-                  <span className="text-[26px] font-bold leading-none tracking-[-0.025em] tabular-nums text-white">
-                    {kpis.totalShipments.toLocaleString()}
-                  </span>
-                  <span className="text-[11px] font-medium text-white/85">
-                    {kpis.outForDelivery} out now
-                  </span>
-                </div>
-                <p className="mt-2.5 text-[11px] text-white/75">
-                  {kpis.pendingPickups.toLocaleString()} pending pickups
-                </p>
+                <Link
+                  to={hasPermission('shipments:view') ? '/app/shipments' : '/dashboard'}
+                  className="block p-4"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-white/20 text-white">
+                      <Box className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="text-[12px] font-medium text-white/90">Total Shipments</span>
+                  </div>
+                  <div className="mt-3 flex items-baseline gap-2">
+                    <span className="text-[26px] font-bold leading-none tracking-[-0.025em] tabular-nums text-white">
+                      {kpis.totalShipments.toLocaleString()}
+                    </span>
+                    <span className="text-[11px] font-medium text-white/85">
+                      {kpis.outForDelivery} out now
+                    </span>
+                  </div>
+                  <p className="mt-2.5 text-[11px] text-white/75">
+                    {kpis.pendingPickups.toLocaleString()} pending pickups
+                  </p>
+                </Link>
               </motion.div>
 
               {/* Card 2: Delivery Rate */}
@@ -199,25 +204,36 @@ export function DashboardPage() {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.22, delay: 0.03 }}
-                className="rounded-[18px] border border-[#EAE7E1] bg-white p-4 shadow-[0_1px_3px_rgba(17,24,39,0.03)]"
+                className="rounded-[18px] border border-[#EAE7E1] bg-white shadow-[0_1px_3px_rgba(17,24,39,0.03)] transition-all hover:border-[#E8501C]"
               >
-                <div className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#FEF3EB] text-[#E8501C]">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                  </span>
-                  <span className="text-[12px] font-medium text-[#4B5563]">Delivery rate</span>
-                </div>
-                <div className="mt-3 flex items-baseline gap-2">
-                  <span className="text-[26px] font-bold leading-none tracking-[-0.025em] tabular-nums text-[#111827]">
-                    {deliveryRate}%
-                  </span>
-                  <span className="text-[11px] font-semibold text-[#16A34A]">
-                    {kpis.delivered.toLocaleString()} done
-                  </span>
-                </div>
-                <p className="mt-2.5 text-[11px] text-[#8A8F98]">
-                  {kpis.delivered.toLocaleString()} delivered
-                </p>
+                <Link
+                  to={
+                    hasPermission('deliveries:view')
+                      ? '/app/deliveries'
+                      : hasPermission('shipments:view')
+                        ? '/app/shipments'
+                        : '/dashboard'
+                  }
+                  className="block p-4"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#FEF3EB] text-[#E8501C]">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="text-[12px] font-medium text-[#4B5563]">Delivery rate</span>
+                  </div>
+                  <div className="mt-3 flex items-baseline gap-2">
+                    <span className="text-[26px] font-bold leading-none tracking-[-0.025em] tabular-nums text-[#111827]">
+                      {deliveryRate}%
+                    </span>
+                    <span className="text-[11px] font-semibold text-[#16A34A]">
+                      {kpis.delivered.toLocaleString()} done
+                    </span>
+                  </div>
+                  <p className="mt-2.5 text-[11px] text-[#8A8F98]">
+                    {kpis.delivered.toLocaleString()} delivered
+                  </p>
+                </Link>
               </motion.div>
 
               {/* Card 3: In Transit */}
@@ -225,23 +241,34 @@ export function DashboardPage() {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.22, delay: 0.06 }}
-                className="rounded-[18px] border border-[#EAE7E1] bg-white p-4 shadow-[0_1px_3px_rgba(17,24,39,0.03)]"
+                className="rounded-[18px] border border-[#EAE7E1] bg-white shadow-[0_1px_3px_rgba(17,24,39,0.03)] transition-all hover:border-[#E8501C]"
               >
-                <div className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#F4F3F0] text-[#4B5563]">
-                    <Truck className="h-3.5 w-3.5" />
-                  </span>
-                  <span className="text-[12px] font-medium text-[#4B5563]">In transit</span>
-                </div>
-                <div className="mt-3 flex items-baseline gap-2">
-                  <span className="text-[26px] font-bold leading-none tracking-[-0.025em] tabular-nums text-[#111827]">
-                    {kpis.inTransit.toLocaleString()}
-                  </span>
-                  <span className="text-[11px] font-medium text-[#6B7280]">
-                    {kpis.outForDelivery} last-mile
-                  </span>
-                </div>
-                <p className="mt-2.5 text-[11px] text-[#8A8F98]">Pickups &amp; routes</p>
+                <Link
+                  to={
+                    hasPermission('shipments:view')
+                      ? '/app/shipments'
+                      : hasPermission('pickups:view')
+                        ? '/app/pickups'
+                        : '/dashboard'
+                  }
+                  className="block p-4"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#F4F3F0] text-[#4B5563]">
+                      <Truck className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="text-[12px] font-medium text-[#4B5563]">In transit</span>
+                  </div>
+                  <div className="mt-3 flex items-baseline gap-2">
+                    <span className="text-[26px] font-bold leading-none tracking-[-0.025em] tabular-nums text-[#111827]">
+                      {kpis.inTransit.toLocaleString()}
+                    </span>
+                    <span className="text-[11px] font-medium text-[#6B7280]">
+                      {kpis.outForDelivery} last-mile
+                    </span>
+                  </div>
+                  <p className="mt-2.5 text-[11px] text-[#8A8F98]">Pickups &amp; routes</p>
+                </Link>
               </motion.div>
 
               {/* Card 4: Attention */}
@@ -249,34 +276,36 @@ export function DashboardPage() {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.22, delay: 0.09 }}
-                className="rounded-[18px] border border-[#EAE7E1] bg-white p-4 shadow-[0_1px_3px_rgba(17,24,39,0.03)]"
+                className="rounded-[18px] border border-[#EAE7E1] bg-white shadow-[0_1px_3px_rgba(17,24,39,0.03)] transition-all hover:border-[#E8501C]"
               >
-                <div className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#FEF2F2] text-[#DC2626]">
-                    <AlertTriangle className="h-3.5 w-3.5" />
-                  </span>
-                  <span className="text-[12px] font-medium text-[#4B5563]">Attention</span>
-                </div>
-                <div className="mt-3 flex items-baseline gap-2">
-                  <span className="text-[26px] font-bold leading-none tracking-[-0.025em] tabular-nums text-[#111827]">
-                    {(kpis.failedDeliveries + kpis.rto).toLocaleString()}
-                  </span>
-                  <span className="text-[11px] font-semibold text-[#DC2626]">
-                    {data.operationalAlerts.length} active
-                  </span>
-                </div>
-                <div className="mt-2.5">
-                  {hasPermission('shipments:view') ? (
-                    <Link
-                      to="/app/shipments"
-                      className="text-[11px] font-medium text-[#E8501C] hover:underline"
-                    >
-                      Review issues &rsaquo;
-                    </Link>
-                  ) : (
-                    <span className="text-[11px] text-[#8A8F98]">Failed &amp; RTO</span>
-                  )}
-                </div>
+                <Link
+                  to={hasPermission('shipments:view') ? '/app/shipments' : '/dashboard'}
+                  className="block p-4"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#FEF2F2] text-[#DC2626]">
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="text-[12px] font-medium text-[#4B5563]">Attention</span>
+                  </div>
+                  <div className="mt-3 flex items-baseline gap-2">
+                    <span className="text-[26px] font-bold leading-none tracking-[-0.025em] tabular-nums text-[#111827]">
+                      {(kpis.failedDeliveries + kpis.rto).toLocaleString()}
+                    </span>
+                    <span className="text-[11px] font-semibold text-[#DC2626]">
+                      {data.operationalAlerts.length} active
+                    </span>
+                  </div>
+                  <div className="mt-2.5">
+                    {hasPermission('shipments:view') ? (
+                      <span className="text-[11px] font-medium text-[#E8501C]">
+                        Review issues &rsaquo;
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-[#8A8F98]">Failed &amp; RTO</span>
+                    )}
+                  </div>
+                </Link>
               </motion.div>
 
               {/* Card 5: COD / Billing or RTO */}
@@ -284,10 +313,10 @@ export function DashboardPage() {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.22, delay: 0.12 }}
-                className="rounded-[18px] border border-[#EAE7E1] bg-white p-4 shadow-[0_1px_3px_rgba(17,24,39,0.03)]"
+                className="rounded-[18px] border border-[#EAE7E1] bg-white shadow-[0_1px_3px_rgba(17,24,39,0.03)] transition-all hover:border-[#E8501C]"
               >
                 {data.billingSummary ? (
-                  <Link to="/app/billing" className="block">
+                  <Link to="/app/billing" className="block p-4">
                     <div className="flex items-center gap-2">
                       <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#FEF3EB] text-[#D95B26]">
                         <Banknote className="h-3.5 w-3.5" />
@@ -311,7 +340,16 @@ export function DashboardPage() {
                     </p>
                   </Link>
                 ) : (
-                  <>
+                  <Link
+                    to={
+                      hasPermission('deliveries:view')
+                        ? '/app/deliveries'
+                        : hasPermission('shipments:view')
+                          ? '/app/shipments'
+                          : '/dashboard'
+                    }
+                    className="block p-4"
+                  >
                     <div className="flex items-center gap-2">
                       <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#F4F3F0] text-[#4B5563]">
                         <RotateCcw className="h-3.5 w-3.5" />
@@ -327,7 +365,7 @@ export function DashboardPage() {
                       </span>
                     </div>
                     <p className="mt-2.5 text-[11px] text-[#8A8F98]">RTO queue</p>
-                  </>
+                  </Link>
                 )}
               </motion.div>
             </div>

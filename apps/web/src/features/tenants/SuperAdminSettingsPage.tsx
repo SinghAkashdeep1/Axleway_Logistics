@@ -1,8 +1,9 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { Settings } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { useBannerToasts } from '@/components/feedback/ToastContext';
 import { Card } from '@/components/ui/Card';
-import { ValidationAlert, parseApiError } from '@/components/ui/FormFeedback';
+import { parseApiError } from '@/components/ui/FormFeedback';
 import { apiRequest } from '@/lib/apiClient';
 
 interface PlatformSettings {
@@ -22,6 +23,7 @@ export function SuperAdminSettingsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useBannerToasts(error, setError, notice, setNotice);
 
   useEffect(() => {
     let active = true;
@@ -76,18 +78,11 @@ export function SuperAdminSettingsPage() {
         breadcrumbs={[{ label: 'Super Admin', to: '/super-admin' }, { label: 'Platform Settings' }]}
       />
 
-      <ValidationAlert error={error} />
-      {notice && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          {notice}
-        </div>
-      )}
-
       <Card className="max-w-2xl p-6">
         {loading || !settings ? (
           <p className="text-sm text-slate-500">Loading platform settings...</p>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4 text-sm">
+          <form noValidate onSubmit={handleSubmit} className="space-y-4 text-sm">
             <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
               <Settings className="h-4 w-4 text-[#E8501C]" />
               <h2 className="font-semibold text-slate-900">Global Platform Configuration</h2>

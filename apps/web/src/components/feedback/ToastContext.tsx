@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 
 export type ToastSeverity = 'info' | 'success' | 'warning' | 'error';
@@ -122,19 +122,24 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       <div
         aria-live="polite"
         aria-label="Notifications"
-        className="pointer-events-none fixed top-4 right-4 z-[9999] flex w-full max-w-sm flex-col gap-2.5 px-4 sm:px-0"
+        className="pointer-events-none fixed top-[76px] right-4 z-[9999] flex max-w-sm flex-col items-end gap-2.5 sm:right-6"
       >
         {toasts.map((toast) => {
           const style = SEVERITY_STYLES[toast.severity];
           const Icon = style.Icon;
+          const hasBody = Boolean(toast.message || (toast.actionLabel && toast.onAction));
           return (
             <div
               key={toast.id}
               role="status"
-              className={`pointer-events-auto flex items-start gap-3 rounded-2xl border p-3.5 shadow-[0_12px_32px_rgba(17,24,39,0.12)] transition-all ${style.border}`}
+              className={`pointer-events-auto flex w-full min-w-[280px] gap-3 rounded-xl border px-3.5 py-2.5 shadow-[0_10px_28px_rgba(17,24,39,0.12)] backdrop-blur-sm transition-all ${
+                hasBody ? 'items-start' : 'items-center'
+              } ${style.border}`}
             >
               <div
-                className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${style.iconBg} ${style.iconColor}`}
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                  hasBody ? 'mt-0.5' : ''
+                } ${style.iconBg} ${style.iconColor}`}
               >
                 <Icon className="h-4 w-4" />
               </div>
@@ -164,7 +169,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 type="button"
                 onClick={() => dismiss(toast.id)}
                 aria-label="Dismiss notification"
-                className="rounded-lg p-1 text-[#9CA3AF] transition-colors hover:bg-[#F3F1EC] hover:text-[#111827]"
+                className="shrink-0 rounded-lg p-1 text-[#9CA3AF] transition-colors hover:bg-[#F3F1EC] hover:text-[#111827]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -182,5 +187,28 @@ export function useToast(): ToastContextValue {
     throw new Error('useToast must be used within a ToastProvider');
   }
   return ctx;
+}
+
+export function useBannerToasts(
+  error?: string | null,
+  setError?: (value: string | null) => void,
+  notice?: string | null,
+  setNotice?: (value: string | null) => void,
+) {
+  const toast = useToast();
+
+  useEffect(() => {
+    if (error) {
+      toast.error(error);
+      setError?.(null);
+    }
+  }, [error, setError, toast]);
+
+  useEffect(() => {
+    if (notice) {
+      toast.success(notice);
+      setNotice?.(null);
+    }
+  }, [notice, setNotice, toast]);
 }
 

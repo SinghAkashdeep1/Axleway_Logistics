@@ -21,6 +21,16 @@
   --brand-accent: #e8501c;
 }
 
+img,
+svg {
+  -webkit-user-drag: none;
+  user-drag: none;
+}
+
+img {
+  user-select: none;
+}
+
 .bg-navy-grid {
   background-color: #14283f;
   background-image:

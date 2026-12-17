@@ -5,6 +5,7 @@ import { Pagination } from '../../components/ui/Pagination';
 import { PhoneInput } from '../../components/ui/PhoneInput';
 import { useBackendPagination } from '../../hooks/usePagination';
 import { apiRequest } from '../../lib/apiClient';
+import { useBannerToasts } from '../../components/feedback/ToastContext';
 
 interface CustomerAddress {
   id: string;
@@ -57,6 +58,7 @@ export const CustomersPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [error, setError] = useState<string | null>(null);
+  useBannerToasts(error, setError);
 
   const {
     items: customers,
@@ -238,14 +240,8 @@ export const CustomersPage: React.FC = () => {
         </button>
       </div>
 
-      {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-          {error}
-        </div>
-      )}
-
       {showCreate && (
-        <form
+        <form noValidate
           onSubmit={handleCreateCustomer}
           className="grid grid-cols-1 gap-4 rounded-xl border border-[#EAE7E1] bg-white p-5 shadow-sm md:grid-cols-3"
         >
@@ -437,7 +433,7 @@ export const CustomersPage: React.FC = () => {
               </div>
 
               {editingCustomer && (
-                <form
+                <form noValidate
                   onSubmit={handleUpdateCustomer}
                   className="grid gap-2 rounded-lg border border-[#EAE7E1] bg-slate-50 p-3 text-xs"
                 >
@@ -514,7 +510,7 @@ export const CustomersPage: React.FC = () => {
                   ))}
                 </div>
 
-                <form onSubmit={handleAddAddress} className="mt-3 space-y-2 border-t pt-3">
+                <form noValidate onSubmit={handleAddAddress} className="mt-3 space-y-2 border-t pt-3">
                   <input
                     required
                     placeholder="Address Label (e.g. Warehouse)"

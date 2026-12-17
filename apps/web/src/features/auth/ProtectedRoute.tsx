@@ -27,7 +27,8 @@ export function ProtectedRoute({ children, requiredPermissions = [] }: Protected
   const subscriptionLocked =
     !user.isPlatformAdmin &&
     Boolean(user.subscriptionStatus) &&
-    user.subscriptionStatus !== 'ACTIVE';
+    user.subscriptionStatus !== 'ACTIVE' &&
+    user.subscriptionStatus !== 'TRIAL';
 
   if (
     subscriptionLocked &&

@@ -1,8 +1,10 @@
 import {
+  AsYouType,
   getCountries,
   getCountryCallingCode,
   getExampleNumber,
   parsePhoneNumberFromString,
+  validatePhoneNumberLength,
   type CountryCode,
   type Examples,
 } from 'libphonenumber-js';
@@ -56,12 +58,12 @@ export function getDialCode(country: CountryCode): string {
   return `+${getCountryCallingCode(country)}`;
 }
 
-/** Returns a national-format example placeholder for the selected country. */
+/** Returns a national-format example placeholder for the selected country (without dial code). */
 export function getPhonePlaceholder(country: CountryCode): string {
   try {
     const example = getExampleNumber(country, examples as Examples);
-    if (example) {
-      return example.formatNational();
+    if (example?.nationalNumber) {
+      return new AsYouType(country).input(example.nationalNumber) || example.nationalNumber;
     }
   } catch {
     // Fallback below if country has no mobile example
@@ -82,6 +84,34 @@ export function isValidInternationalPhone(
   if (!trimmed) return false;
   const parsed = parsePhoneNumberFromString(trimmed, defaultCountry);
   return Boolean(parsed && parsed.isValid());
+}
+
+/**
+ * Formats a national phone input as the user types for the selected country,
+ * clamping digits so it cannot exceed the country's maximum valid length.
+ */
+export function formatPhoneAsYouType(raw: string, country: CountryCode): string {
+  let digits = raw.replace(/\D/g, '');
+  if (!digits) return '';
+
+  let maxLen = 15;
+  try {
+    const example = getExampleNumber(country, examples as Examples);
+    if (example?.nationalNumber) {
+      maxLen = example.nationalNumber.length;
+    }
+  } catch {
+    // fallback to E.164 max 15
+  }
+
+  if (digits.length > maxLen) {
+    digits = digits.slice(0, maxLen);
+  }
+  while (digits.length > 1 && validatePhoneNumberLength(digits, country) === 'TOO_LONG') {
+    digits = digits.slice(0, -1);
+  }
+
+  return new AsYouType(country).input(digits);
 }
 
 /**

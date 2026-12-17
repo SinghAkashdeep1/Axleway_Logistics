@@ -6,6 +6,7 @@ import { isValidInternationalPhone } from '@logistics/validation';
 import { Building2, Palette, Settings2, ShieldAlert, Users } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card } from '@/components/ui/Card';
+import { useBannerToasts } from '@/components/feedback/ToastContext';
 import { Pagination } from '@/components/ui/Pagination';
 import { PhoneInput } from '@/components/ui/PhoneInput';
 import { useBackendPagination } from '@/hooks/usePagination';
@@ -78,6 +79,7 @@ export function SuperAdminTenantDetailPage() {
   const [tenant, setTenant] = useState<TenantDetail | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useBannerToasts(error, setError, notice, setNotice);
   const [savingSection, setSavingSection] = useState<string | null>(null);
 
   // Company & Tenant Profile state
@@ -369,17 +371,6 @@ export function SuperAdminTenantDetailPage() {
         }
       />
 
-      {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
-          {notice}
-        </div>
-      )}
-
       {/* Onboarding Counts Overview */}
       {tenant._count && (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -405,7 +396,7 @@ export function SuperAdminTenantDetailPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Company & Contact Info */}
         <Card title="Company & Contact Information">
-          <form onSubmit={handleSaveCompany} className="space-y-3">
+          <form noValidate onSubmit={handleSaveCompany} className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
@@ -517,7 +508,7 @@ export function SuperAdminTenantDetailPage() {
 
         {/* Subscription & Usage Limits */}
         <Card title="Subscription & Usage Limits">
-          <form onSubmit={handleSaveSubscription} className="space-y-3">
+          <form noValidate onSubmit={handleSaveSubscription} className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-slate-700">Plan Name</label>
@@ -608,7 +599,7 @@ export function SuperAdminTenantDetailPage() {
 
         {/* Operational Config */}
         <Card title="Operational Configuration">
-          <form onSubmit={handleSaveOperations} className="space-y-3">
+          <form noValidate onSubmit={handleSaveOperations} className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-slate-700">Waybill Prefix</label>
@@ -654,7 +645,7 @@ export function SuperAdminTenantDetailPage() {
 
         {/* Branding */}
         <Card title="Portal Branding">
-          <form onSubmit={handleSaveBranding} className="space-y-3">
+          <form noValidate onSubmit={handleSaveBranding} className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-slate-700">Display Name</label>

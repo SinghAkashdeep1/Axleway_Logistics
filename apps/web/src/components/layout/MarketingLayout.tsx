@@ -32,7 +32,12 @@ export function MarketingLayout() {
 
       <header className="sticky top-0 z-40 border-b border-[#EFECE8] bg-white/90 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link to="/" className="flex items-center" aria-label="Axleway Home">
+          <Link
+            to="/"
+            onClick={() => window.scrollTo({ top: 0, left: 0, behavior: 'smooth' })}
+            className="flex items-center"
+            aria-label="Axleway Home"
+          >
             <AxlewayLogo className="h-6" />
           </Link>
 
@@ -161,7 +166,12 @@ export function MarketingLayout() {
         <div className="mx-auto max-w-7xl px-4 pt-16 pb-10 sm:px-6 lg:px-8">
           <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-5">
             <div className="lg:col-span-2">
-              <Link to="/" className="inline-flex items-center" aria-label="Axleway Logistics">
+              <Link
+                to="/"
+                onClick={() => window.scrollTo({ top: 0, left: 0, behavior: 'smooth' })}
+                className="inline-flex items-center"
+                aria-label="Axleway Logistics"
+              >
                 <AxlewayLogo variant="dark" suffix="Logistics" className="h-7" />
               </Link>
               <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-400">
