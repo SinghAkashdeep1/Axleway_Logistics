@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
@@ -31,6 +32,8 @@ import type {
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly configService: ConfigService = undefined as unknown as ConfigService,
@@ -201,7 +204,7 @@ export class UsersService {
     tenantId: string,
     actorUserId: string,
     dto: InviteUserDto,
-  ): Promise<{ user: TenantUserSummary; inviteUrl?: string }> {
+  ): Promise<{ user: TenantUserSummary; inviteUrl?: string; emailSent: boolean }> {
     const email = dto.email.trim().toLowerCase();
     const existing = await this.prisma.user.findFirst({
       where: { tenantId, email },
@@ -289,38 +292,53 @@ export class UsersService {
       tlsRejectUnauthorized: this.configService?.get<string>('SMTP_TLS_REJECT_UNAUTHORIZED'),
     });
 
+    let emailSent = false;
     if (isSendGridConfigured()) {
-      await sendSendGridEmail({
-        to: email,
-        subject: inviteSubject,
-        text: inviteText,
-        from:
-          this.configService?.get<string>('SENDGRID_FROM_EMAIL') ||
-          this.configService?.get<string>('SMTP_FROM') ||
-          undefined,
-      });
+      try {
+        await sendSendGridEmail({
+          to: email,
+          subject: inviteSubject,
+          text: inviteText,
+          from:
+            this.configService?.get<string>('SENDGRID_FROM_EMAIL') ||
+            this.configService?.get<string>('SMTP_FROM') ||
+            undefined,
+        });
+        emailSent = true;
+      } catch (err) {
+        this.logger.warn(
+          `SendGrid invite email failed for ${email}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
     } else if (smtpConfig) {
       const transporter = nodemailer.createTransport(smtpConfig);
-      await transporter.sendMail({
-        from: this.configService?.get<string>('SMTP_FROM') || getDefaultFromEmail(),
-        to: email,
-        subject: inviteSubject,
-        text: inviteText,
-      });
+      try {
+        await transporter.sendMail({
+          from: this.configService?.get<string>('SMTP_FROM') || getDefaultFromEmail(),
+          to: email,
+          subject: inviteSubject,
+          text: inviteText,
+        });
+        emailSent = true;
+      } catch (err) {
+        this.logger.warn(
+          `SMTP invite email failed for ${email}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
     }
     await this.notificationsService?.recordActivity({
       tenantId,
       actorUserId,
       event: 'USER_INVITED',
       title: 'Team Member Invited',
-      message: `Invitation sent to ${email}.`,
+      message: `Invitation created for ${email}.`,
       severity: InAppNotificationSeverity.INFO,
       resourceType: 'User',
       resourceId: created.id,
       actionUrl: '/app/users',
     });
 
-    return { user: await this.getUserById(tenantId, created.id), inviteUrl };
+    return { user: await this.getUserById(tenantId, created.id), inviteUrl, emailSent };
   }
 
   async updateUser(

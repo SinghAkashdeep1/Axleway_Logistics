@@ -53,6 +53,7 @@ export function HubsPage() {
 
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
+  const [hubType, setHubType] = useState<'SORTING_CENTER' | 'GATEWAY' | 'PORT_FACILITY' | 'LAST_MILE_DEPOT'>('SORTING_CENTER');
   const [addressLine1, setAddressLine1] = useState('');
   const [city, setCity] = useState('Dallas');
   const [state, setState] = useState('Texas');
@@ -127,7 +128,7 @@ export function HubsPage() {
         body: JSON.stringify({
           code: code.trim(),
           name: name.trim(),
-          hubType: 'SORTING_CENTER',
+          hubType,
           addressLine1: addressLine1.trim(),
           city: city.trim(),
           state: state.trim(),
@@ -272,6 +273,25 @@ export function HubsPage() {
                 }}
                 className={fieldInputClass(Boolean(hubErrors.postalCode), 'w-24')}
               />
+              <select
+                value={hubType}
+                onChange={(e) =>
+                  setHubType(
+                    e.target.value as
+                      | 'SORTING_CENTER'
+                      | 'GATEWAY'
+                      | 'PORT_FACILITY'
+                      | 'LAST_MILE_DEPOT',
+                  )
+                }
+                aria-label="Hub Type"
+                className={fieldInputClass(false, 'flex-1')}
+              >
+                <option value="SORTING_CENTER">SORTING_CENTER</option>
+                <option value="GATEWAY">GATEWAY</option>
+                <option value="PORT_FACILITY">PORT_FACILITY</option>
+                <option value="LAST_MILE_DEPOT">LAST_MILE_DEPOT</option>
+              </select>
               <button
                 type="submit"
                 className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-gradient-to-r from-[#F05A24] to-[#E24B18] shadow-[0_4px_12px_rgba(232,80,28,0.22)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1F2937]"
