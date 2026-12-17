@@ -798,12 +798,11 @@ export class SuperAdminService {
 
   async listInquiries(filters: { status?: string; inquiryType?: string }) {
     const status =
-      filters.status && ['NEW', 'CONTACTED', 'QUALIFIED', 'CLOSED'].includes(filters.status)
+      filters.status && Object.values(InquiryStatus).includes(filters.status as InquiryStatus)
         ? (filters.status as InquiryStatus)
         : undefined;
     const inquiryType =
-      filters.inquiryType &&
-        ['DEMO_REQUEST', 'ENTERPRISE_QUOTE', 'GENERAL_CONTACT'].includes(filters.inquiryType)
+      filters.inquiryType && Object.values(InquiryType).includes(filters.inquiryType as InquiryType)
         ? (filters.inquiryType as InquiryType)
         : undefined;
 
