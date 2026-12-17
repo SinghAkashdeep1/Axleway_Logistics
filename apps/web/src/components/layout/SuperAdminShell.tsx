@@ -9,6 +9,7 @@ import {
   Menu,
   PlusCircle,
   Settings,
+  Users,
   X,
 } from 'lucide-react';
 import { AxlewayLogo } from '@/components/ui/AxlewayLogo';
@@ -20,6 +21,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 const SUPER_NAV = [
   { to: '/super-admin', label: 'Platform Dashboard', icon: LayoutDashboard, end: true },
   { to: '/super-admin/tenants', label: 'Tenants & Subscriptions', icon: Building2, end: false },
+  { to: '/super-admin/users', label: 'Users & Companies', icon: Users, end: true },
   { to: '/super-admin/plans', label: 'Plans & Billing', icon: CreditCard, end: true },
   { to: '/super-admin/inquiries', label: 'Inquiries & Leads', icon: Inbox, end: true },
   { to: '/super-admin/onboarding', label: 'Company Onboarding', icon: PlusCircle, end: true },

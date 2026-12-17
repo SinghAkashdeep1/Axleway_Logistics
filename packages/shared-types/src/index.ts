@@ -163,6 +163,13 @@ export interface TenantUserSummary {
   emailVerifiedAt: string | null;
   lastLoginAt: string | null;
   createdAt: string;
+  parentUserId?: string | null;
+  parentUser?: {
+    id: string;
+    employeeId: string;
+    firstName: string;
+    lastName: string;
+  } | null;
   roles: Array<{ id: string; code: string; name: string }>;
   locations: UserLocationAssignmentDto[];
 }

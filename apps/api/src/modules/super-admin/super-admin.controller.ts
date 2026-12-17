@@ -36,6 +36,19 @@ export class SuperAdminController {
     return hasPaginationQuery(page, limit) ? paginateArray(items, page, limit) : items;
   }
 
+  @Get('users')
+  @ApiOperation({ summary: 'List all tenant users with their respective companies' })
+  async listUsers(
+    @Query('search') search?: string,
+    @Query('tenantId') tenantId?: string,
+    @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const items = await this.superAdminService.listUsers({ search, tenantId, status });
+    return hasPaginationQuery(page, limit) ? paginateArray(items, page, limit) : items;
+  }
+
   @Get('tenants/check-slug')
   @ApiOperation({ summary: 'Check whether a tenant slug is available' })
   async checkSlug(@Query('slug') slug = '') {

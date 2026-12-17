@@ -20,7 +20,7 @@ export function UsersPage() {
   const [lastName, setLastName] = useState('');
   const [middleName, setMiddleName] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
-  const [selectedRoleId, setSelectedRoleId] = useState('');
+  const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>([]);
 
   const [locUserId, setLocUserId] = useState<string | null>(null);
   const [locType, setLocType] = useState<LocationType>('HUB');
@@ -66,13 +66,13 @@ export function UsersPage() {
     try {
       const rolesRes = await apiRequest<RoleSummary[]>('/roles');
       setRoles(rolesRes.data);
-      if (rolesRes.data[0] && !selectedRoleId) {
-        setSelectedRoleId(rolesRes.data[0].id);
+      if (rolesRes.data[0]) {
+        setSelectedRoleIds((prev) => (prev.length === 0 ? [rolesRes.data[0].id] : prev));
       }
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Failed to load roles');
     }
-  }, [selectedRoleId]);
+  }, []);
 
   useEffect(() => {
     void loadRoles();
@@ -104,7 +104,7 @@ export function UsersPage() {
             firstName,
             middleName,
             lastName,
-            roleIds: selectedRoleId ? [selectedRoleId] : [],
+            roleIds: selectedRoleIds,
           }),
         },
       );
@@ -165,13 +165,15 @@ export function UsersPage() {
     if (!editUserId) return;
     setError(null);
     try {
-      await apiRequest(`/users/${editUserId}`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          firstName: editFirstName.trim(),
-          lastName: editLastName.trim(),
-        }),
-      });
+      if (hasPermission('users:update')) {
+        await apiRequest(`/users/${editUserId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            firstName: editFirstName.trim(),
+            lastName: editLastName.trim(),
+          }),
+        });
+      }
       if (hasPermission('users:assign')) {
         await apiRequest(`/users/${editUserId}/roles`, {
           method: 'PUT',
@@ -232,55 +234,73 @@ export function UsersPage() {
       )}
 
       {hasPermission('users:create') && (
-        <Card title="Invite User" subtitle="Create an invited user with role assignment">
-          <form noValidate onSubmit={handleInvite} className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-7">
-            <input
-              type="text"
-              placeholder="Employee ID (auto if blank)"
-              value={employeeId}
-              onChange={(e) => setEmployeeId(e.target.value)}
-              className="w-full min-w-0 rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm uppercase"
-            />
-            <input
-              type="email"
-              placeholder="agent@metroexpress.us"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full min-w-0 rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
-            />
-            <input
-              type="text"
-              placeholder="First Name"
-              value={firstName}
-              onChange={(e) => setFirstName(e.target.value)}
-              className="w-full min-w-0 rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
-            />
-            <input
-              type="text"
-              placeholder="Middle Name (optional)"
-              value={middleName}
-              onChange={(e) => setMiddleName(e.target.value)}
-              className="w-full min-w-0 rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
-            />
-            <input
-              type="text"
-              placeholder="Last Name (optional)"
-              value={lastName}
-              onChange={(e) => setLastName(e.target.value)}
-              className="w-full min-w-0 rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
-            />
-            <div className="flex min-w-0 gap-2 sm:col-span-2 xl:col-span-2">
-              <select
-                value={selectedRoleId}
-                onChange={(e) => setSelectedRoleId(e.target.value)}
-                className="min-w-0 flex-1 rounded-lg border border-[#EAE7E1] bg-white px-3 py-2 text-sm"
-              >
-                {roles.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name}
-                  </option>
-                ))}
-              </select>
+        <Card title="Invite User" subtitle="Create an invited user with one or more role assignments">
+          <form noValidate onSubmit={handleInvite} className="space-y-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+              <input
+                type="text"
+                placeholder="Employee ID (auto if blank)"
+                value={employeeId}
+                onChange={(e) => setEmployeeId(e.target.value)}
+                className="w-full min-w-0 rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm uppercase"
+              />
+              <input
+                type="email"
+                placeholder="agent@metroexpress.us"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full min-w-0 rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
+              />
+              <input
+                type="text"
+                placeholder="First Name"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                className="w-full min-w-0 rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
+              />
+              <input
+                type="text"
+                placeholder="Middle Name (optional)"
+                value={middleName}
+                onChange={(e) => setMiddleName(e.target.value)}
+                className="w-full min-w-0 rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
+              />
+              <input
+                type="text"
+                placeholder="Last Name (optional)"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                className="w-full min-w-0 rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-slate-600">Roles:</span>
+                {roles.map((r) => {
+                  const checked = selectedRoleIds.includes(r.id);
+                  return (
+                    <label
+                      key={r.id}
+                      className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition-colors ${
+                        checked
+                          ? 'border-[#E8501C] bg-[#FEF3EB] font-medium text-[#D95B26]'
+                          : 'border-[#EAE7E1] bg-white text-slate-700 hover:bg-[#FAF9F7]'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setSelectedRoleIds((prev) =>
+                            checked ? prev.filter((id) => id !== r.id) : [...prev, r.id],
+                          )
+                        }
+                      />
+                      {r.name}
+                    </label>
+                  );
+                })}
+              </div>
               <button
                 type="submit"
                 className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#111827] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1F2937]"
@@ -463,6 +483,7 @@ export function UsersPage() {
               <thead>
                 <tr className="border-b border-[#EAE7E1] text-xs uppercase text-slate-500">
                   <th className="py-2.5 pr-4">User</th>
+                  <th className="py-2.5 pr-4">Parent Admin</th>
                   <th className="py-2.5 pr-4">Roles</th>
                   <th className="py-2.5 pr-4">Locations</th>
                   <th className="py-2.5 pr-4">Status</th>
@@ -480,8 +501,33 @@ export function UsersPage() {
                         <span className="font-mono font-semibold text-slate-700">{u.employeeId}</span> · {u.email}
                       </p>
                     </td>
-                    <td className="py-3 pr-4 text-xs text-slate-700">
-                      {u.roles.map((r) => r.name).join(', ') || 'No roles'}
+                    <td className="py-3 pr-4 text-xs text-slate-600">
+                      {u.parentUser ? (
+                        <span>
+                          <span className="font-mono font-semibold text-slate-700">
+                            {u.parentUser.employeeId}
+                          </span>{' '}
+                          ({u.parentUser.firstName} {u.parentUser.lastName})
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">Root Admin</span>
+                      )}
+                    </td>
+                    <td className="py-3 pr-4">
+                      <div className="flex flex-wrap gap-1">
+                        {u.roles.length > 0 ? (
+                          u.roles.map((r) => (
+                            <span
+                              key={r.id}
+                              className="rounded-md border border-[#EAE7E1] bg-[#FAF9F7] px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                            >
+                              {r.name}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-xs text-slate-400">No roles</span>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3 pr-4 text-xs text-slate-600">
                       {u.locations.length === 0
@@ -501,24 +547,24 @@ export function UsersPage() {
                       />
                     </td>
                     <td className="py-3 flex flex-wrap gap-2">
+                      {(hasPermission('users:update') || hasPermission('users:assign')) && (
+                        <button
+                          type="button"
+                          onClick={() => openEditUser(u)}
+                          className="inline-flex items-center gap-1 rounded-md border border-[#EAE7E1] px-2.5 py-1 text-xs font-medium hover:bg-slate-50"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          Edit
+                        </button>
+                      )}
                       {hasPermission('users:update') && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => openEditUser(u)}
-                            className="inline-flex items-center gap-1 rounded-md border border-[#EAE7E1] px-2.5 py-1 text-xs font-medium hover:bg-slate-50"
-                          >
-                            <Pencil className="h-3 w-3" />
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleStatusToggle(u)}
-                            className="rounded-md border border-[#EAE7E1] px-2.5 py-1 text-xs font-medium hover:bg-slate-50"
-                          >
-                            {u.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
-                          </button>
-                        </>
+                        <button
+                          type="button"
+                          onClick={() => void handleStatusToggle(u)}
+                          className="rounded-md border border-[#EAE7E1] px-2.5 py-1 text-xs font-medium hover:bg-slate-50"
+                        >
+                          {u.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
+                        </button>
                       )}
                       {hasPermission('users:assign') && (
                         <button

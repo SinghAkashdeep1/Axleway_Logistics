@@ -449,12 +449,14 @@ async function main(): Promise<void> {
     },
     update: {
       employeeId: 'MET-0002',
+      parentUserId: adminUser.id,
       passwordHash: devPasswordHash,
       emailVerifiedAt: new Date(),
       status: UserStatus.ACTIVE,
     },
     create: {
       tenantId: courierTenant.id,
+      parentUserId: adminUser.id,
       employeeId: 'MET-0002',
       email: 'ops@metroexpress.us',
       passwordHash: devPasswordHash,
@@ -870,12 +872,14 @@ async function main(): Promise<void> {
     where: { tenantId_email: { tenantId: courierTenant.id, email: 'agent1@metroexpress.us' } },
     update: {
       employeeId: 'MET-0003',
+      parentUserId: opsUser.id,
       passwordHash: devPasswordHash,
       emailVerifiedAt: new Date(),
       status: UserStatus.ACTIVE,
     },
     create: {
       tenantId: courierTenant.id,
+      parentUserId: opsUser.id,
       employeeId: 'MET-0003',
       email: 'agent1@metroexpress.us',
       passwordHash: devPasswordHash,

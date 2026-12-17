@@ -33,6 +33,7 @@ export class UsersController {
       page ? Number(page) : 1,
       limit ? Number(limit) : 20,
       search,
+      user,
     );
   }
 
@@ -43,7 +44,7 @@ export class UsersController {
     @CurrentUser() user: AuthUserProfile,
     @Param('id') id: string,
   ): Promise<TenantUserSummary> {
-    return this.usersService.getUserById(user.tenantId, id);
+    return this.usersService.getUserById(user.tenantId, id, user);
   }
 
   @Post()
@@ -71,7 +72,7 @@ export class UsersController {
     @Param('id') id: string,
     @Body() dto: UpdateUserDto,
   ): Promise<TenantUserSummary> {
-    return this.usersService.updateUser(user.tenantId, user.id, id, dto);
+    return this.usersService.updateUser(user.tenantId, user.id, id, dto, user);
   }
 
   @Patch(':id/status')
@@ -82,7 +83,7 @@ export class UsersController {
     @Param('id') id: string,
     @Body() dto: UpdateUserStatusDto,
   ): Promise<TenantUserSummary> {
-    return this.usersService.updateUserStatus(user.tenantId, user.id, id, dto.status, dto.reason);
+    return this.usersService.updateUserStatus(user.tenantId, user.id, id, dto.status, dto.reason, user);
   }
 
   @Put(':id/roles')
@@ -93,7 +94,7 @@ export class UsersController {
     @Param('id') id: string,
     @Body() dto: AssignUserRolesDto,
   ): Promise<TenantUserSummary> {
-    return this.usersService.assignRoles(user.tenantId, user.id, id, dto.roleIds);
+    return this.usersService.assignRoles(user.tenantId, user.id, id, dto.roleIds, user);
   }
 
   @Put(':id/locations')
@@ -104,7 +105,7 @@ export class UsersController {
     @Param('id') id: string,
     @Body() dto: AssignUserLocationsDto,
   ): Promise<TenantUserSummary> {
-    return this.usersService.assignLocations(user.tenantId, user.id, id, dto.locations);
+    return this.usersService.assignLocations(user.tenantId, user.id, id, dto.locations, user);
   }
 
   @Get(':id/activity')
@@ -116,7 +117,7 @@ export class UsersController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
-    const result = await this.usersService.getUserActivity(user.tenantId, id);
+    const result = await this.usersService.getUserActivity(user.tenantId, id, user);
     return hasPaginationQuery(page, limit) ? paginateArray(result.audits, page, limit) : result;
   }
 }
