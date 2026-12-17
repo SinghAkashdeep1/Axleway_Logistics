@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { StatusBadge } from '@logistics/ui';
 import { CheckCircle2, MapPin, Package, RefreshCw, Truck, UserCheck, XCircle } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { useBannerToasts } from '@/components/feedback/ToastContext';
 import { Card } from '@/components/ui/Card';
 import {
   FieldError,
@@ -52,6 +53,7 @@ export function AgentDashboardPage() {
   const [data, setData] = useState<AgentDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
+  useBannerToasts(undefined, undefined, notice, setNotice);
   const [error, setError] = useState<string | null>(null);
   const [errorDetails, setErrorDetails] = useState<string[]>([]);
   const [podError, setPodError] = useState<string | undefined>();
@@ -211,11 +213,6 @@ export function AgentDashboardPage() {
       />
 
       <ValidationAlert error={error} details={errorDetails} />
-      {notice && (
-        <div className="rounded-xl border border-[#BCE3D5] bg-[#E9F5F0] p-4 text-sm text-[#218765]">
-          {notice}
-        </div>
-      )}
 
       {!loading && data && !data.agent && (
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#F2DCB1] bg-[#FBF4E6] p-4 text-sm text-[#111827]">

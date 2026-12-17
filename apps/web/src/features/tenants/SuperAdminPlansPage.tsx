@@ -1,8 +1,9 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { CreditCard, Plus, Receipt, RefreshCw } from 'lucide-react';
+import { CreditCard, Pencil, Plus, Receipt, RefreshCw, X } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { useToast } from '@/components/feedback/ToastContext';
 import { Card } from '@/components/ui/Card';
-import { ValidationAlert, parseApiError } from '@/components/ui/FormFeedback';
+import { parseApiError } from '@/components/ui/FormFeedback';
 import { Pagination } from '@/components/ui/Pagination';
 import { useBackendPagination } from '@/hooks/usePagination';
 import { apiRequest } from '@/lib/apiClient';
@@ -97,11 +98,11 @@ export function SuperAdminPlansPage() {
     );
     return { items: res.data.items, total: res.data.total };
   });
+  const toast = useToast();
   const loading = loadingPlans || loadingRevenue;
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
+  const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [monthlyPriceUsd, setMonthlyPriceUsd] = useState('79');
@@ -112,9 +113,21 @@ export function SuperAdminPlansPage() {
   const [trialDays, setTrialDays] = useState('14');
   const [featuresText, setFeaturesText] = useState('COD Ledger, Bulk Import, Public Tracking');
 
+  const resetForm = () => {
+    setEditingPlanId(null);
+    setCode('');
+    setName('');
+    setMonthlyPriceUsd('79');
+    setAnnualPriceUsd('790');
+    setMonthlyShipmentLimit('10000');
+    setMaxBranches('5');
+    setMaxUsers('25');
+    setTrialDays('14');
+    setFeaturesText('COD Ledger, Bulk Import, Public Tracking');
+  };
+
   const loadData = async () => {
     setLoadingRevenue(true);
-    setError(null);
     try {
       const [revenueData] = await Promise.all([
         apiRequest<RevenueSummary>('/super-admin/subscription-revenue'),
@@ -124,7 +137,7 @@ export function SuperAdminPlansPage() {
       ]);
       setRevenue(revenueData.data);
     } catch (err) {
-      setError(parseApiError(err, 'Failed to load subscription plans and billing records.').summary);
+      toast.error(parseApiError(err, 'Failed to load subscription plans and billing records.').summary);
     } finally {
       setLoadingRevenue(false);
     }
@@ -136,13 +149,38 @@ export function SuperAdminPlansPage() {
 
   const handleSavePlan = async (e: FormEvent) => {
     e.preventDefault();
+
+    if (code.trim().length < 2) {
+      toast.error('Plan code must be at least 2 characters.');
+      return;
+    }
+    if (name.trim().length < 2) {
+      toast.error('Display name must be at least 2 characters.');
+      return;
+    }
+    if (Number(monthlyPriceUsd) < 0 || Number(annualPriceUsd) < 0) {
+      toast.error('Monthly and annual prices must be 0 or greater.');
+      return;
+    }
+    if (Number(monthlyShipmentLimit) < 100) {
+      toast.error('Monthly shipments limit must be at least 100.');
+      return;
+    }
+    if (Number(trialDays) < 0 || Number(trialDays) > 90) {
+      toast.error('Trial days must be between 0 and 90.');
+      return;
+    }
+    if (Number(maxBranches) < 1 || Number(maxUsers) < 1) {
+      toast.error('Max branches and max users must be at least 1.');
+      return;
+    }
+
     setSaving(true);
-    setError(null);
-    setNotice(null);
     try {
       await apiRequest('/super-admin/plans', {
         method: 'POST',
         body: JSON.stringify({
+          ...(editingPlanId ? { id: editingPlanId } : {}),
           code: code.trim().toUpperCase(),
           name: name.trim(),
           monthlyPriceUsd: Number(monthlyPriceUsd),
@@ -157,18 +195,18 @@ export function SuperAdminPlansPage() {
             .filter(Boolean),
         }),
       });
-      setNotice(`Plan "${name.trim()}" saved.`);
-      setCode('');
-      setName('');
+      toast.success(`Plan "${name.trim()}" ${editingPlanId ? 'updated' : 'saved'}.`);
+      resetForm();
       await loadData();
     } catch (err) {
-      setError(parseApiError(err, 'Failed to save subscription plan.').summary);
+      toast.error(parseApiError(err, 'Failed to save subscription plan.').summary);
     } finally {
       setSaving(false);
     }
   };
 
   const prefillPlan = (plan: SubscriptionPlan) => {
+    setEditingPlanId(plan.id);
     setCode(plan.code);
     setName(plan.name);
     setMonthlyPriceUsd(String(plan.monthlyPriceUsd));
@@ -198,13 +236,6 @@ export function SuperAdminPlansPage() {
         }
       />
 
-      <ValidationAlert error={error} />
-      {notice && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          {notice}
-        </div>
-      )}
-
       {revenue && (
         <div className="grid gap-4 sm:grid-cols-3">
           <Card className="p-4">
@@ -226,11 +257,31 @@ export function SuperAdminPlansPage() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="p-5 lg:col-span-1">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-            <Plus className="h-4 w-4 text-[#E8501C]" />
-            Create or Update Plan
-          </h2>
-          <form onSubmit={handleSavePlan} className="mt-4 space-y-3 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              {editingPlanId ? (
+                <Pencil className="h-4 w-4 text-[#E8501C]" />
+              ) : (
+                <Plus className="h-4 w-4 text-[#E8501C]" />
+              )}
+              {editingPlanId ? 'Update Subscription Plan' : 'Create or Update Plan'}
+            </h2>
+            {(editingPlanId || code || name) && (
+              <button
+                type="button"
+                onClick={resetForm}
+                title="Clear form and cancel editing"
+                aria-label="Clear form and cancel editing"
+                className="group relative inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+              >
+                <X className="h-3.5 w-3.5" />
+                <span className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-slate-900 px-2 py-0.5 text-[10px] font-medium text-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
+                  Clear form
+                </span>
+              </button>
+            )}
+          </div>
+          <form noValidate onSubmit={handleSavePlan} className="mt-4 space-y-3 text-sm">
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-600">Plan Code</label>
               <input
@@ -372,9 +423,18 @@ export function SuperAdminPlansPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {plans.map((p) => (
-                    <tr key={p.id}>
-                      <td className="py-2.5 pr-3">
+                  {plans.map((p) => {
+                    const isEditing = editingPlanId === p.id;
+                    return (
+                    <tr
+                      key={p.id}
+                      className={
+                        isEditing
+                          ? 'bg-slate-100/90 ring-1 ring-inset ring-slate-300 transition-colors'
+                          : 'transition-colors hover:bg-slate-50/70'
+                      }
+                    >
+                      <td className="py-2.5 pr-3 pl-2">
                         <p className="font-semibold text-slate-900">{p.name}</p>
                         <p className="text-[11px] text-slate-500">{p.code}</p>
                       </td>
@@ -388,17 +448,27 @@ export function SuperAdminPlansPage() {
                         {p.monthlyShipmentLimit.toLocaleString()} ships · {p.maxBranches} br ·{' '}
                         {p.maxUsers} usr
                       </td>
-                      <td className="py-2.5 text-right">
+                      <td className="py-2.5 pr-2 text-right">
                         <button
                           type="button"
                           onClick={() => prefillPlan(p)}
-                          className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                          title="Edit plan"
+                          aria-label={`Edit ${p.name}`}
+                          className={`group relative inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
+                            isEditing
+                              ? 'border-slate-900 bg-slate-900 text-white'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                          }`}
                         >
-                          Edit
+                          <Pencil className="h-3.5 w-3.5" />
+                          <span className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-slate-900 px-2 py-0.5 text-[10px] font-medium text-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
+                            Edit
+                          </span>
                         </button>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
               <Pagination

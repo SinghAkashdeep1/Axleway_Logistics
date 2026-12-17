@@ -7,6 +7,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   Max,
   MaxLength,
@@ -166,6 +167,7 @@ export class OnboardCompanyDto {
 }
 
 export class CreateSubscriptionPlanDto {
+  @ApiPropertyOptional() @IsOptional() @IsUUID() id?: string;
   @ApiProperty({ example: 'SCALE_US' }) @IsString() @MinLength(2) @MaxLength(40) code!: string;
   @ApiProperty({ example: 'Scale USA' })
   @IsString()

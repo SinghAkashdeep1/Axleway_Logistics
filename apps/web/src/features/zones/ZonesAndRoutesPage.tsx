@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { StatusBadge } from '@logistics/ui';
 import { CheckCircle2, Search, XCircle } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { useBannerToasts } from '@/components/feedback/ToastContext';
 import {
   LogisticsMapView,
   type MapHubPoint,
@@ -48,6 +49,7 @@ export function ZonesAndRoutesPage() {
   const [destinationHubId, setDestinationHubId] = useState('');
   const [transitHours, setTransitHours] = useState('24');
   const [error, setError] = useState<string | null>(null);
+  useBannerToasts(error, setError);
 
   const {
     items: zones,
@@ -188,19 +190,13 @@ export function ZonesAndRoutesPage() {
         breadcrumbs={[{ label: 'Operations', to: '/dashboard' }, { label: 'Zones & Routes' }]}
       />
 
-      {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
-          {error}
-        </div>
-      )}
-
       <LogisticsMapView hubs={hubs} routes={routes} zones={zones} />
 
       <Card
         title="Serviceability Lookup"
         subtitle="Verify configured service availability by US ZIP code"
       >
-        <form onSubmit={checkServiceability} className="flex flex-wrap gap-3">
+        <form noValidate onSubmit={checkServiceability} className="flex flex-wrap gap-3">
           <input
             required
             value={postalQuery}
@@ -250,7 +246,7 @@ export function ZonesAndRoutesPage() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Delivery Zones">
-          <form onSubmit={createZone} className="mb-4 grid gap-2.5 sm:grid-cols-2">
+          <form noValidate onSubmit={createZone} className="mb-4 grid gap-2.5 sm:grid-cols-2">
             <input
               required
               placeholder="Code (ZONE-MKT-01)"
@@ -332,7 +328,7 @@ export function ZonesAndRoutesPage() {
         </Card>
 
         <Card title="Configured Hub-to-Hub Routes">
-          <form onSubmit={createRoute} className="mb-4 grid gap-2.5 sm:grid-cols-2">
+          <form noValidate onSubmit={createRoute} className="mb-4 grid gap-2.5 sm:grid-cols-2">
             <input
               required
               placeholder="Code (RTE-MNL-DVO)"

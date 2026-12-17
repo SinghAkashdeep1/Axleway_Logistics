@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card } from '@/components/ui/Card';
+import { useBannerToasts } from '@/components/feedback/ToastContext';
 import { useAuth } from '@/features/auth/AuthContext';
 import { apiRequest, ApiClientError } from '@/lib/apiClient';
 
@@ -17,6 +18,7 @@ export function CompanySettingsPage() {
   });
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useBannerToasts(error, setError, notice, setNotice);
 
   useEffect(() => {
     void apiRequest<typeof settings>('/company/settings').then((res) => {
@@ -51,20 +53,8 @@ export function CompanySettingsPage() {
         backTo={{ label: 'Back to Dashboard', to: '/dashboard' }}
       />
 
-      {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
-          {notice}
-        </div>
-      )}
-
       <Card>
         <form noValidate onSubmit={handleSave} className="max-w-xl space-y-4 text-sm">
-          {error && <p className="text-sm text-rose-700" role="alert">{error}</p>}
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold">Waybill Prefix</label>

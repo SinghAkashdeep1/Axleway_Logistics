@@ -6,6 +6,7 @@ import {
   IsEnum,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   MinLength,
 } from 'class-validator';
@@ -15,17 +16,17 @@ export class AssignDeliveriesDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(50)
-  @IsString({ each: true })
+  @IsUUID('4', { each: true })
   shipmentIds!: string[];
 
-  @ApiProperty() @IsString() agentId!: string;
+  @ApiProperty() @IsUUID('4') agentId!: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) batchCode?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(255) notes?: string;
 }
 
 export class ReassignDeliveryDto {
-  @ApiProperty() @IsString() shipmentId!: string;
-  @ApiProperty() @IsString() newAgentId!: string;
+  @ApiProperty() @IsUUID('4') shipmentId!: string;
+  @ApiProperty() @IsUUID('4') newAgentId!: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(255) notes?: string;
 }
 

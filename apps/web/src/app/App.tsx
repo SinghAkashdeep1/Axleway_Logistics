@@ -1,5 +1,5 @@
-import { Suspense } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { Suspense, useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { ErrorBoundary } from '@/components/feedback/ErrorBoundary';
 import { FullScreenLoader, GlobalApiLoader } from '@/components/feedback/FullScreenLoader';
@@ -180,7 +180,35 @@ function RouteFallback() {
   return <FullScreenLoader overlay message="Loading page..." />;
 }
 
+function ScrollToTop() {
+  const { pathname, hash } = useLocation();
+
+  useEffect(() => {
+    if (hash) {
+      const target = document.getElementById(hash.slice(1));
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+  }, [pathname, hash]);
+
+  return null;
+}
+
 export function App() {
+  useEffect(() => {
+    const preventImageDrag = (event: DragEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === 'IMG' || target.closest('img'))) {
+        event.preventDefault();
+      }
+    };
+    document.addEventListener('dragstart', preventImageDrag);
+    return () => document.removeEventListener('dragstart', preventImageDrag);
+  }, []);
+
   return (
     <ErrorBoundary>
       <MotionConfig reducedMotion="user">
@@ -188,6 +216,7 @@ export function App() {
           <AuthProvider>
           <GlobalApiLoader />
           <BrowserRouter>
+            <ScrollToTop />
             <Suspense fallback={<RouteFallback />}>
               <Routes>
                 <Route element={<MarketingLayout />}>

@@ -4,7 +4,8 @@ import { StatusBadge } from '@logistics/ui';
 import { Laptop, ShieldAlert, Smartphone } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card } from '@/components/ui/Card';
-import { parseApiError, ValidationAlert } from '@/components/ui/FormFeedback';
+import { parseApiError } from '@/components/ui/FormFeedback';
+import { useBannerToasts } from '@/components/feedback/ToastContext';
 import { Pagination } from '@/components/ui/Pagination';
 import { useBackendPagination } from '@/hooks/usePagination';
 import { useAuth } from '@/features/auth/AuthContext';
@@ -61,6 +62,7 @@ export function SecurityPage() {
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useBannerToasts(error, setError, notice, setNotice);
 
   const {
     items: sessions,
@@ -137,13 +139,6 @@ export function SecurityPage() {
           { label: 'Sessions & Activity' },
         ]}
       />
-
-      <ValidationAlert error={error} />
-      {notice && (
-        <div className="rounded-xl border border-[#BCE3D5] bg-[#E9F5F0] p-3 text-xs text-[#218765]">
-          {notice}
-        </div>
-      )}
 
       {confirmSession && (
         <div

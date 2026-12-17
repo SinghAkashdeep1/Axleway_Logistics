@@ -113,7 +113,7 @@ export function TrackingPage({ embedded = false }: { embedded?: boolean }) {
             breadcrumbs={[{ label: 'Operations', to: '/dashboard' }, { label: 'Live Tracking' }]}
           />
           <Card>
-            <form onSubmit={handleSubmit} className="flex max-w-2xl flex-col gap-3 sm:flex-row">
+            <form noValidate onSubmit={handleSubmit} className="flex max-w-2xl flex-col gap-3 sm:flex-row">
               <input
                 type="text"
                 value={trackingNumber}
@@ -147,7 +147,7 @@ export function TrackingPage({ embedded = false }: { embedded?: boolean }) {
               Enter your waybill or tracking reference to view verified transit milestones.
             </p>
 
-            <form onSubmit={handleSubmit} className="mx-auto mt-7 flex max-w-xl gap-3">
+            <form noValidate onSubmit={handleSubmit} className="mx-auto mt-7 flex max-w-xl gap-3">
               <input
                 type="text"
                 value={trackingNumber}

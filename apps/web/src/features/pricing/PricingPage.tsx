@@ -3,6 +3,7 @@ import { Calculator, Plus, Tag } from 'lucide-react';
 import { Pagination } from '../../components/ui/Pagination';
 import { useBackendPagination } from '../../hooks/usePagination';
 import { apiRequest } from '../../lib/apiClient';
+import { useBannerToasts } from '../../components/feedback/ToastContext';
 
 interface RateCard {
   id: string;
@@ -47,6 +48,7 @@ interface CalculationResult {
 export const PricingPage: React.FC = () => {
   const [calcResult, setCalcResult] = useState<CalculationResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useBannerToasts(error, setError);
 
   const {
     items: rateCards,
@@ -167,12 +169,6 @@ export const PricingPage: React.FC = () => {
         </p>
       </div>
 
-      {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-          {error}
-        </div>
-      )}
-
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-6">
           <div className="rounded-xl border border-[#EAE7E1] bg-white p-5 shadow-sm">
@@ -221,7 +217,7 @@ export const PricingPage: React.FC = () => {
               itemLabel="rate cards"
             />
 
-            <form
+            <form noValidate
               onSubmit={handlePublishRateCard}
               className="mt-5 grid grid-cols-2 gap-3 border-t pt-4 md:grid-cols-4"
             >
@@ -276,7 +272,7 @@ export const PricingPage: React.FC = () => {
 
           <div className="rounded-xl border border-[#EAE7E1] bg-white p-5 shadow-sm">
             <h2 className="mb-3 text-base font-bold text-slate-900">Additional Charges</h2>
-            <form onSubmit={handleCreateCharge} className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-4">
+            <form noValidate onSubmit={handleCreateCharge} className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-4">
               <input
                 required
                 placeholder="Code (CHG-INS)"
@@ -347,7 +343,7 @@ export const PricingPage: React.FC = () => {
           <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-slate-900">
             <Calculator className="h-4 w-4 text-[#E8501C]" /> Charge Calculator
           </h2>
-          <form onSubmit={handleCalculate} className="space-y-3">
+          <form noValidate onSubmit={handleCalculate} className="space-y-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-600">Service Level</label>
               <select

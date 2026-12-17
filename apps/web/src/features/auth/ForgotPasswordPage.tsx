@@ -160,7 +160,7 @@ export function ForgotPasswordPage() {
         )}
 
         {step === 'request' && (
-          <form onSubmit={handleRequestOtp} className="mt-5 space-y-4">
+          <form noValidate onSubmit={handleRequestOtp} className="mt-5 space-y-4">
             <div>
               <label htmlFor="reset-employee-id" className="block text-xs font-semibold text-slate-700">
                 Employee ID
@@ -186,7 +186,7 @@ export function ForgotPasswordPage() {
         )}
 
         {step === 'verify' && (
-          <form onSubmit={handleVerifyOtp} className="mt-5 space-y-4">
+          <form noValidate onSubmit={handleVerifyOtp} className="mt-5 space-y-4">
             <div>
               <div className="flex items-center justify-between">
                 <label htmlFor="reset-otp" className="block text-xs font-semibold text-slate-700">
@@ -245,7 +245,7 @@ export function ForgotPasswordPage() {
         )}
 
         {step === 'reset' && (
-          <form onSubmit={handleResetPassword} className="mt-5 space-y-4">
+          <form noValidate onSubmit={handleResetPassword} className="mt-5 space-y-4">
             <div>
               <label htmlFor="new-password" className="block text-xs font-semibold text-slate-700">
                 New Password (min 8 chars)

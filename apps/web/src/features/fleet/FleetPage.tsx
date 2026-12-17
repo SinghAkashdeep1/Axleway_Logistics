@@ -368,7 +368,7 @@ export function FleetPage() {
         </Card>
 
         <Card title="Recent Trip Summaries & Dispatch">
-          <form onSubmit={dispatchTrip} className="mb-4 space-y-2 border-b border-slate-100 pb-3 text-xs">
+          <form noValidate onSubmit={dispatchTrip} className="mb-4 space-y-2 border-b border-slate-100 pb-3 text-xs">
             <select
               value={tripVehicleId}
               onChange={(e) => setTripVehicleId(e.target.value)}
@@ -429,7 +429,7 @@ export function FleetPage() {
 
       {editingVehicle && (
         <Card title={`Edit Vehicle — ${editingVehicle.registrationNumber}`}>
-          <form onSubmit={saveEditVehicle} className="grid gap-3 text-xs sm:grid-cols-4">
+          <form noValidate onSubmit={saveEditVehicle} className="grid gap-3 text-xs sm:grid-cols-4">
             <input
               value={editDriverName}
               onChange={(e) => setEditDriverName(e.target.value)}

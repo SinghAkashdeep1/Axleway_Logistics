@@ -426,10 +426,14 @@ export function AgentsPage() {
                       <button
                         type="button"
                         onClick={() => openEditAgent(a)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#E6E3DC] px-2.5 py-1 font-medium text-[#111827] hover:bg-[#F3F1EC]"
+                        title="Edit agent"
+                        aria-label={`Edit ${a.fullName}`}
+                        className="group relative inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#E6E3DC] text-[#111827] hover:bg-[#F3F1EC]"
                       >
-                        <Pencil className="h-3 w-3" />
-                        Edit
+                        <Pencil className="h-3.5 w-3.5" />
+                        <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-slate-900 px-2 py-0.5 text-[10px] font-medium text-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
+                          Edit
+                        </span>
                       </button>
                       <button
                         type="button"
@@ -459,7 +463,7 @@ export function AgentsPage() {
 
       {editingAgent && (
         <Card title={`Edit Agent — ${editingAgent.agentCode}`}>
-          <form onSubmit={handleSaveEdit} className="grid gap-3 text-xs sm:grid-cols-3">
+          <form noValidate onSubmit={handleSaveEdit} className="grid gap-3 text-xs sm:grid-cols-3">
             <input
               required
               value={editFullName}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { StatusBadge } from '@logistics/ui';
 import { Download, Plus, Search, Upload } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -28,6 +28,8 @@ const FILTER_STORAGE_KEY = 'lakasflow_shipment_filters_v1';
 
 export function ShipmentsPage() {
   const { hasPermission } = useAuth();
+  const [searchParams] = useSearchParams();
+  const urlSearch = searchParams.get('search');
   const saved = (() => {
     try {
       const raw = localStorage.getItem(FILTER_STORAGE_KEY);
@@ -37,7 +39,7 @@ export function ShipmentsPage() {
     }
   })();
 
-  const [search, setSearch] = useState(saved.search ?? '');
+  const [search, setSearch] = useState(urlSearch ?? saved.search ?? '');
   const [status, setStatus] = useState(saved.status ?? '');
   const [customerName, setCustomerName] = useState(saved.customerName ?? '');
   const [dateFrom, setDateFrom] = useState(saved.dateFrom ?? '');
@@ -97,6 +99,13 @@ export function ShipmentsPage() {
   );
 
   useEffect(() => {
+    if (urlSearch !== null) {
+      setSearch(urlSearch);
+      setPage(1);
+    }
+  }, [urlSearch, setPage]);
+
+  useEffect(() => {
     if (loadError) setError(loadError);
   }, [loadError]);
 
@@ -151,15 +160,26 @@ export function ShipmentsPage() {
         breadcrumbs={[{ label: 'Operations', to: '/dashboard' }, { label: 'Shipments' }]}
         actions={
           <div className="flex flex-wrap gap-2">
-            {hasPermission('shipments:export') && (
-              <a
-                href={exportUrl}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#EAE7E1] bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Export CSV
-              </a>
-            )}
+            {hasPermission('shipments:export') &&
+              (items.length === 0 ? (
+                <button
+                  type="button"
+                  disabled
+                  title="No shipments available to export"
+                  className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg border border-[#EAE7E1] bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-400 opacity-60"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Export CSV
+                </button>
+              ) : (
+                <a
+                  href={exportUrl}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#EAE7E1] bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Export CSV
+                </a>
+              ))}
             {hasPermission('shipments:create') && (
               <>
                 <Link

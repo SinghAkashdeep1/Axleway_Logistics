@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Activity, Bell, CheckCheck, Mail, Send } from 'lucide-react';
 import { Pagination } from '../../components/ui/Pagination';
-import { useToast } from '../../components/feedback/ToastContext';
+import { useBannerToasts, useToast } from '../../components/feedback/ToastContext';
 import type { InAppNotificationItem } from '../../components/layout/NotificationBell';
 import { useBackendPagination } from '../../hooks/usePagination';
 import { apiRequest } from '../../lib/apiClient';
@@ -35,6 +35,7 @@ export const NotificationsPage: React.FC = () => {
   const [tab, setTab] = useState<'activity' | 'logs' | 'templates'>('activity');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useBannerToasts(error, setError, notice, setNotice);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const navigate = useNavigate();
   const toast = useToast();
@@ -219,18 +220,7 @@ export const NotificationsPage: React.FC = () => {
         </p>
       </div>
 
-      {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="rounded-lg border border-[#FADAC6] bg-[#FEF3EB] px-4 py-3 text-sm text-[#D95B26]">
-          {notice}
-        </div>
-      )}
-
-      <form
+      <form noValidate
         onSubmit={handleDispatch}
         className="grid grid-cols-1 gap-3 rounded-xl border border-[#EAE7E1] bg-white p-4 shadow-sm md:grid-cols-5"
       >
@@ -446,7 +436,7 @@ export const NotificationsPage: React.FC = () => {
 
       {tab === 'templates' && (
         <div className="space-y-4">
-          <form
+          <form noValidate
             onSubmit={handleSaveTemplate}
             className="grid grid-cols-1 gap-3 rounded-xl border border-[#EAE7E1] bg-white p-4 text-xs shadow-sm md:grid-cols-3"
           >

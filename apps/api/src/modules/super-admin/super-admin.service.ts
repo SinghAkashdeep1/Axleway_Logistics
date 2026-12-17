@@ -742,29 +742,29 @@ export class SuperAdminService {
 
   async createPlan(dto: CreateSubscriptionPlanDto) {
     const code = dto.code.trim().toUpperCase();
+    const data = {
+      code,
+      name: dto.name.trim(),
+      monthlyPriceUsd: dto.monthlyPriceUsd,
+      annualPriceUsd: dto.annualPriceUsd,
+      monthlyShipmentLimit: dto.monthlyShipmentLimit,
+      maxBranches: dto.maxBranches,
+      maxUsers: dto.maxUsers,
+      trialDays: dto.trialDays,
+      features: dto.features ?? [],
+    };
+
+    if (dto.id) {
+      return this.prisma.subscriptionPlan.update({
+        where: { id: dto.id },
+        data,
+      });
+    }
+
     return this.prisma.subscriptionPlan.upsert({
       where: { code },
-      update: {
-        name: dto.name.trim(),
-        monthlyPriceUsd: dto.monthlyPriceUsd,
-        annualPriceUsd: dto.annualPriceUsd,
-        monthlyShipmentLimit: dto.monthlyShipmentLimit,
-        maxBranches: dto.maxBranches,
-        maxUsers: dto.maxUsers,
-        trialDays: dto.trialDays,
-        features: dto.features ?? [],
-      },
-      create: {
-        code,
-        name: dto.name.trim(),
-        monthlyPriceUsd: dto.monthlyPriceUsd,
-        annualPriceUsd: dto.annualPriceUsd,
-        monthlyShipmentLimit: dto.monthlyShipmentLimit,
-        maxBranches: dto.maxBranches,
-        maxUsers: dto.maxUsers,
-        trialDays: dto.trialDays,
-        features: dto.features ?? [],
-      },
+      update: data,
+      create: data,
     });
   }
 

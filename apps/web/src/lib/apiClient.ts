@@ -204,3 +204,55 @@ export async function apiRequest<T>(
     finishTracking?.();
   }
 }
+
+export async function downloadApiFile(
+  path: string,
+  fallbackFilename: string,
+  allowRefresh = true,
+): Promise<void> {
+  const correlationId = crypto.randomUUID();
+  const finishTracking = beginApiRequest();
+
+  try {
+    const response = await fetch(`${API_BASE}${path}`, {
+      method: 'GET',
+      credentials: 'include',
+      headers: {
+        'x-correlation-id': correlationId,
+      },
+    });
+
+    if (response.status === 401 && allowRefresh) {
+      if (await refreshSession()) {
+        return downloadApiFile(path, fallbackFilename, false);
+      }
+    }
+
+    if (!response.ok) {
+      let message = `Download failed with status ${response.status}`;
+      try {
+        const err = (await response.json()) as ApiErrorResponse;
+        if (err?.error?.message) message = err.error.message;
+      } catch {
+        // ignore JSON parse failure for non-JSON error responses
+      }
+      throw new ApiClientError('DOWNLOAD_ERROR', message, response.status, correlationId);
+    }
+
+    const blob = await response.blob();
+    const disposition = response.headers.get('content-disposition') ?? '';
+    const match = /filename\*?=(?:UTF-8''|")?([^";]+)/i.exec(disposition);
+    const filename = match?.[1] ? decodeURIComponent(match[1].replace(/"/g, '').trim()) : fallbackFilename;
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } finally {
+    finishTracking();
+  }
+}

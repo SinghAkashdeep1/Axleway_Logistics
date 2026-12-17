@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { GoogleMapCanvas, type GoogleMapMarker, type GoogleMapPolyline } from '@/components/maps/LazyGoogleMapCanvas';
 import { resolveLocationCoords } from '@/components/maps/googleMapsLoader';
 import { Card } from '@/components/ui/Card';
+import { useBannerToasts } from '@/components/feedback/ToastContext';
 import { useTrackingSocket } from '@/hooks/useTrackingSocket';
 import { apiRequest, ApiClientError } from '@/lib/apiClient';
 
@@ -74,6 +75,7 @@ export function ShipmentDetailPage() {
   const [cancelReason, setCancelReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useBannerToasts(error, setError, notice, setNotice);
 
   // Lifecycle transition state
   const [targetStatus, setTargetStatus] = useState('');
@@ -298,20 +300,9 @@ export function ShipmentDetailPage() {
         }
       />
 
-      {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
-          {notice}
-        </div>
-      )}
-
       {cancelOpen && (
         <Card title="Cancel Shipment">
-          <form onSubmit={handleCancel} className="flex flex-wrap gap-3">
+          <form noValidate onSubmit={handleCancel} className="flex flex-wrap gap-3">
             <input
               required
               minLength={5}
@@ -342,7 +333,7 @@ export function ShipmentDetailPage() {
           title="Controlled Lifecycle Transition"
           subtitle="Only valid next states permitted by state machine"
         >
-          <form onSubmit={handleTransition} className="grid gap-3 sm:grid-cols-4">
+          <form noValidate onSubmit={handleTransition} className="grid gap-3 sm:grid-cols-4">
             <select
               value={targetStatus}
               onChange={(e) => setTargetStatus(e.target.value)}
@@ -476,7 +467,7 @@ export function ShipmentDetailPage() {
 
       {editOpen && (
         <Card title="Edit Shipment Details">
-          <form onSubmit={handleSaveEdit} className="grid gap-3 text-xs sm:grid-cols-2">
+          <form noValidate onSubmit={handleSaveEdit} className="grid gap-3 text-xs sm:grid-cols-2">
             <div>
               <label className="mb-1 block font-medium text-slate-600">Receiver Name</label>
               <input
@@ -565,7 +556,7 @@ export function ShipmentDetailPage() {
 
       <Card title="Exceptions & Holds">
         <div className="space-y-3 text-xs">
-          <form onSubmit={handleCreateException} className="flex flex-wrap gap-2">
+          <form noValidate onSubmit={handleCreateException} className="flex flex-wrap gap-2">
             <select
               value={newExceptionType}
               onChange={(e) =>
@@ -630,7 +621,7 @@ export function ShipmentDetailPage() {
             ))
           )}
           {resolvingId && (
-            <form onSubmit={handleResolveException} className="flex gap-2">
+            <form noValidate onSubmit={handleResolveException} className="flex gap-2">
               <input
                 required
                 minLength={5}

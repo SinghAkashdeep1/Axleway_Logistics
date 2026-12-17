@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { StatusBadge } from '@logistics/ui';
 import { Plus } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { useBannerToasts } from '@/components/feedback/ToastContext';
 import { GoogleMapCanvas, type GoogleMapMarker } from '@/components/maps/LazyGoogleMapCanvas';
 import { resolveLocationCoords } from '@/components/maps/googleMapsLoader';
 import { Card } from '@/components/ui/Card';
@@ -68,6 +69,7 @@ export function HubsPage() {
     Partial<Record<'code' | 'name' | 'addressLine1' | 'city' | 'state' | 'postalCode', string>>
   >({});
   const [notice, setNotice] = useState<string | null>(null);
+  useBannerToasts(undefined, undefined, notice, setNotice);
 
   const {
     items: hubs,
@@ -195,11 +197,6 @@ export function HubsPage() {
       />
 
       <ValidationAlert error={error} details={errorDetails} />
-      {notice && (
-        <div className="rounded-xl border border-[#BCE3D5] bg-[#E9F5F0] p-3 text-xs text-[#218765]">
-          {notice}
-        </div>
-      )}
 
       <Card title="Create Hub">
         <form onSubmit={createHub} noValidate className="grid items-start gap-3 sm:grid-cols-3">
@@ -361,7 +358,7 @@ export function HubsPage() {
 
         {selectedHub && (
           <Card title={`Hub Operations — ${selectedHub.name}`}>
-            <form onSubmit={executeOperation} className="space-y-3 text-xs">
+            <form noValidate onSubmit={executeOperation} className="space-y-3 text-xs">
               <div className="grid gap-2 sm:grid-cols-2">
                 <select
                   value={opShipmentId}

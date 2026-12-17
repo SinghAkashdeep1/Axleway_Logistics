@@ -235,7 +235,7 @@ export function SuperAdminUsersPage() {
                     <td className="py-3">
                       <Link
                         to={`/super-admin/tenants/${u.tenant.id}`}
-                        className="rounded-full border border-[#EAE7E1] bg-white px-3 py-1 text-[11.5px] font-medium text-[#111827] transition-colors hover:bg-[#FAF9F7]"
+                        className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-[#EAE7E1] bg-white px-3 py-1 text-[11.5px] font-medium text-[#111827] transition-colors hover:bg-[#FAF9F7]"
                       >
                         View Company
                       </Link>

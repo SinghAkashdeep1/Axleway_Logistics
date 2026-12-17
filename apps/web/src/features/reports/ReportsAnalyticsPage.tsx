@@ -3,6 +3,7 @@ import { BarChart3, Download, FileSpreadsheet, RefreshCw } from 'lucide-react';
 import { Pagination } from '../../components/ui/Pagination';
 import { useBackendPagination } from '../../hooks/usePagination';
 import { apiRequest } from '../../lib/apiClient';
+import { useBannerToasts } from '../../components/feedback/ToastContext';
 
 interface CompanyAnalytics {
   currency: string;
@@ -55,6 +56,7 @@ export const ReportsAnalyticsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useBannerToasts(error, setError, notice, setNotice);
 
   const {
     items: exportsList,
@@ -158,17 +160,6 @@ export const ReportsAnalyticsPage: React.FC = () => {
           <RefreshCw className="h-4 w-4" /> Refresh
         </button>
       </div>
-
-      {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="rounded-lg border border-[#FADAC6] bg-[#FEF3EB] px-4 py-3 text-sm text-[#D95B26]">
-          {notice}
-        </div>
-      )}
 
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#EAE7E1] bg-white p-4 shadow-sm">
         <select
@@ -326,7 +317,7 @@ export const ReportsAnalyticsPage: React.FC = () => {
           <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
             <FileSpreadsheet className="h-4 w-4 text-[#E8501C]" /> Asynchronous Report Exports
           </h2>
-          <form onSubmit={handleQueueExport} className="flex flex-wrap items-center gap-2">
+          <form noValidate onSubmit={handleQueueExport} className="flex flex-wrap items-center gap-2">
             <select
               value={reportType}
               onChange={(e) => setReportType(e.target.value)}
@@ -426,12 +417,16 @@ export const ReportsAnalyticsPage: React.FC = () => {
                   <td className="px-3 py-2 font-mono text-xs">{job.rowCount}</td>
                   <td className="px-3 py-2">
                     {job.status === 'COMPLETED' ? (
-                      <a
-                        href={`/api/v1/reports/exports/${job.id}/download`}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const base = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
+                          window.open(`${base}/reports/exports/${job.id}/download`, '_blank', 'noopener,noreferrer');
+                        }}
                         className="inline-flex items-center gap-1 rounded border border-[#EAE7E1] px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
                         <Download className="h-3.5 w-3.5" /> Download
-                      </a>
+                      </button>
                     ) : (
                       <span className="text-xs text-slate-400">Processing...</span>
                     )}

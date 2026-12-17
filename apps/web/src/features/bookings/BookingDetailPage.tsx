@@ -74,10 +74,14 @@ export function BookingDetailPage() {
           <div className="flex flex-wrap gap-2">
             <Link
               to={`/app/bookings/${booking.id}/edit`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#EAE7E1] bg-white px-3 py-2 text-xs font-semibold text-slate-700"
+              title="Edit booking"
+              aria-label="Edit booking"
+              className="group relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#EAE7E1] bg-white text-slate-700 hover:bg-slate-50"
             >
-              <Edit className="h-3.5 w-3.5" />
-              Edit
+              <Edit className="h-4 w-4" />
+              <span className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-slate-900 px-2 py-0.5 text-[10px] font-medium text-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
+                Edit
+              </span>
             </Link>
             <Link
               to={`/app/shipments/new?bookingId=${booking.id}&customerName=${encodeURIComponent(booking.customerName)}`}
