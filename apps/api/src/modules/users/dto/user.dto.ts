@@ -8,12 +8,26 @@ import {
   IsEnum,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   MinLength,
   ValidateNested,
 } from 'class-validator';
 
 export class CreateUserDto {
+  @ApiPropertyOptional({
+    example: 'MET-0004',
+    description: 'Globally unique employee/user ID (auto-generated if omitted)',
+  })
+  @IsOptional()
+  @IsString()
+  @MinLength(3)
+  @MaxLength(40)
+  @Matches(/^[A-Za-z0-9_-]+$/, {
+    message: 'Employee ID may only contain letters, numbers, hyphens, and underscores',
+  })
+  employeeId?: string;
+
   @ApiProperty({ example: 'john.ops@metroexpress.us' })
   @IsEmail()
   @MaxLength(180)
@@ -57,6 +71,19 @@ export class CreateUserDto {
 }
 
 export class InviteUserDto {
+  @ApiPropertyOptional({
+    example: 'MET-0005',
+    description: 'Globally unique employee/user ID (auto-generated if omitted)',
+  })
+  @IsOptional()
+  @IsString()
+  @MinLength(3)
+  @MaxLength(40)
+  @Matches(/^[A-Za-z0-9_-]+$/, {
+    message: 'Employee ID may only contain letters, numbers, hyphens, and underscores',
+  })
+  employeeId?: string;
+
   @ApiProperty({ example: 'new.agent@metroexpress.us' })
   @IsEmail()
   @MaxLength(180)

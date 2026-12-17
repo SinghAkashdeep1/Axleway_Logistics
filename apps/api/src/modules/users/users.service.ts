@@ -7,7 +7,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { AuthTokenType, InAppNotificationSeverity, UserStatus } from '@prisma/client';
+import { AuthTokenType, InAppNotificationSeverity, Prisma, UserStatus } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { randomBytes } from 'node:crypto';
 import * as nodemailer from 'nodemailer';
@@ -19,6 +19,7 @@ import {
 } from '@logistics/config';
 import type { TenantUserSummary } from '@logistics/shared-types';
 import { PrismaService } from '../../database/prisma.service';
+import { SequenceService } from '../../database/sequence.service';
 import { sha256 } from '../auth/auth.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type {
@@ -34,6 +35,7 @@ export class UsersService {
     private readonly prisma: PrismaService,
     @Optional() private readonly configService: ConfigService = undefined as unknown as ConfigService,
     @Optional() private readonly notificationsService?: NotificationsService,
+    @Optional() private readonly sequenceService?: SequenceService,
   ) {}
 
   async listUsers(
@@ -51,6 +53,7 @@ export class UsersService {
       ...(search
         ? {
             OR: [
+              { employeeId: { contains: search, mode: 'insensitive' as const } },
               { email: { contains: search, mode: 'insensitive' as const } },
               { firstName: { contains: search, mode: 'insensitive' as const } },
               { lastName: { contains: search, mode: 'insensitive' as const } },
@@ -119,9 +122,11 @@ export class UsersService {
       : [];
 
     const created = await this.prisma.$transaction(async (tx) => {
+      const employeeId = await this.resolveEmployeeId(tx, tenantId, dto.employeeId);
       const user = await tx.user.create({
         data: {
           tenantId,
+          employeeId,
           email,
           passwordHash,
           firstName: dto.firstName.trim(),
@@ -150,7 +155,7 @@ export class UsersService {
           action: 'USER_CREATED',
           resourceType: 'User',
           resourceId: user.id,
-          metadata: { email },
+          metadata: { email, employeeId },
         },
       });
 
@@ -197,9 +202,11 @@ export class UsersService {
       : [];
 
     const created = await this.prisma.$transaction(async (tx) => {
+      const employeeId = await this.resolveEmployeeId(tx, tenantId, dto.employeeId);
       const user = await tx.user.create({
         data: {
           tenantId,
+          employeeId,
           email,
           passwordHash: placeholderHash,
           firstName: dto.firstName.trim(),
@@ -236,7 +243,7 @@ export class UsersService {
           action: 'USER_INVITED',
           resourceType: 'User',
           resourceId: user.id,
-          metadata: { email },
+          metadata: { email, employeeId },
         },
       });
 
@@ -251,7 +258,7 @@ export class UsersService {
     const frontendUrl = (this.configService?.get<string>('FRONTEND_URL') || 'http://localhost:5173').replace(/\/$/, '');
     const inviteUrl = `${frontendUrl}/reset-password?token=${encodeURIComponent(rawInviteToken)}&invite=1`;
     const inviteSubject = `Set up your ${companyName} account`;
-    const inviteText = `You have been invited to ${companyName}. Set your password within 72 hours using this link:\n\n${inviteUrl}`;
+    const inviteText = `You have been invited to ${companyName}.\n\nYour Employee ID for signing in is: ${created.employeeId}\n\nSet your password within 72 hours using this link:\n\n${inviteUrl}`;
     const smtpConfig = getSmtpTransportConfig({
       host: this.configService?.get<string>('SMTP_HOST'),
       port: this.configService?.get<string>('SMTP_PORT'),
@@ -544,9 +551,72 @@ export class UsersService {
     return { logins, audits };
   }
 
+  private async resolveEmployeeId(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    requestedEmployeeId?: string,
+  ): Promise<string> {
+    if (requestedEmployeeId?.trim()) {
+      const normalized = requestedEmployeeId.trim().toUpperCase();
+      const existing = await tx.user.findUnique({
+        where: { employeeId: normalized },
+        select: { id: true },
+      });
+      if (existing) {
+        throw new ConflictException({
+          code: 'EMPLOYEE_ID_EXISTS',
+          message: `Employee ID "${normalized}" is already in use`,
+        });
+      }
+      return normalized;
+    }
+
+    const tenant = await tx.tenant.findUnique({
+      where: { id: tenantId },
+      select: { slug: true },
+    });
+
+    if (this.sequenceService) {
+      for (let attempt = 0; attempt < 25; attempt += 1) {
+        const seq = await this.sequenceService.nextSequence(tx, tenantId, 'EMPLOYEE');
+        const candidate = this.sequenceService.formatEmployeeId(tenant?.slug, seq);
+        const existing = await tx.user.findUnique({
+          where: { employeeId: candidate },
+          select: { id: true },
+        });
+        if (!existing) {
+          return candidate;
+        }
+      }
+    }
+
+    const prefix =
+      (tenant?.slug || '')
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '')
+        .slice(0, 3) || 'EMP';
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const candidate = `${prefix}-${randomBytes(3).toString('hex').toUpperCase()}`;
+      const existing = await tx.user.findUnique({
+        where: { employeeId: candidate },
+        select: { id: true },
+      });
+      if (!existing) {
+        return candidate;
+      }
+    }
+
+    throw new ConflictException({
+      code: 'EMPLOYEE_ID_GENERATION_FAILED',
+      message: 'Could not generate a unique Employee ID. Please provide one manually.',
+    });
+  }
+
   private mapUser(u: {
     id: string;
     tenantId: string;
+    employeeId: string;
     email: string;
     firstName: string;
     middleName?: string | null;
@@ -567,6 +637,7 @@ export class UsersService {
     return {
       id: u.id,
       tenantId: u.tenantId,
+      employeeId: u.employeeId,
       email: u.email,
       firstName: u.firstName,
       middleName: u.middleName,

@@ -12,6 +12,7 @@ describe('Phase 5 — Shipment Lifecycle, Exceptions & Real-Time Broadcast', () 
     tenantName: 'MetroExpress',
     tenantSlug: 'metroexpress-us',
     businessType: 'COURIER',
+    employeeId: 'MET-0001',
     email: 'admin@metroexpress.us',
     firstName: 'Jordan',
     lastName: 'Hayes',

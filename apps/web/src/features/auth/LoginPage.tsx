@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import { AxlewayLogo } from '@/components/ui/AxlewayLogo';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 import { SeoHead } from '@/components/seo/SeoHead';
 import {
   FieldError,
@@ -17,22 +18,21 @@ export function LoginPage() {
   const sessionExpired = searchParams.get('expired') === '1';
 
   const { login } = useAuth();
-  const [email, setEmail] = useState('');
+  const [employeeId, setEmployeeId] = useState('');
   const [password, setPassword] = useState('');
-  const [tenantSlug, setTenantSlug] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorDetails, setErrorDetails] = useState<string[]>([]);
-  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
+  const [fieldErrors, setFieldErrors] = useState<{ employeeId?: string; password?: string }>({});
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
     setErrorDetails([]);
 
-    const errs: { email?: string; password?: string } = {};
-    if (!email.trim() || !email.includes('@')) {
-      errs.email = 'Please enter a valid work email address.';
+    const errs: { employeeId?: string; password?: string } = {};
+    if (!employeeId.trim() || employeeId.trim().length < 3) {
+      errs.employeeId = 'Please enter a valid Employee ID (at least 3 characters).';
     }
     if (!password) {
       errs.password = 'Password is required.';
@@ -42,7 +42,7 @@ export function LoginPage() {
 
     setLoading(true);
     try {
-      const authedUser = await login(email.trim(), password, tenantSlug.trim() || undefined);
+      const authedUser = await login(employeeId.trim().toUpperCase(), password);
       const rawRedirect = searchParams.get('redirect');
       const isSafeInternalPath =
         Boolean(rawRedirect) &&
@@ -97,21 +97,22 @@ export function LoginPage() {
 
           <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
             <div>
-              <label htmlFor="email" className="block text-xs font-semibold text-slate-700">
-                Work Email
+              <label htmlFor="employeeId" className="block text-xs font-semibold text-slate-700">
+                Employee ID
               </label>
               <input
-                id="email"
-                type="email"
-                value={email}
+                id="employeeId"
+                type="text"
+                autoComplete="username"
+                value={employeeId}
                 onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: undefined }));
+                  setEmployeeId(e.target.value);
+                  if (fieldErrors.employeeId) setFieldErrors((p) => ({ ...p, employeeId: undefined }));
                 }}
-                placeholder="admin@metroexpress.us"
-                className={fieldInputClass(Boolean(fieldErrors.email), 'mt-1 py-2.5 text-sm')}
+                placeholder="MET-0001"
+                className={fieldInputClass(Boolean(fieldErrors.employeeId), 'mt-1 py-2.5 text-sm uppercase')}
               />
-              <FieldError message={fieldErrors.email} />
+              <FieldError message={fieldErrors.employeeId} />
             </div>
 
             <div>
@@ -126,31 +127,18 @@ export function LoginPage() {
                   Forgot password?
                 </Link>
               </div>
-              <input
+              <PasswordInput
                 id="password"
-                type="password"
+                autoComplete="current-password"
+                wrapperClassName="mt-1"
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
                   if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: undefined }));
                 }}
-                className={fieldInputClass(Boolean(fieldErrors.password), 'mt-1 py-2.5 text-sm')}
+                className={fieldInputClass(Boolean(fieldErrors.password), 'py-2.5 text-sm')}
               />
               <FieldError message={fieldErrors.password} />
-            </div>
-
-            <div>
-              <label htmlFor="tenantSlug" className="block text-xs font-semibold text-slate-700">
-                Organization Slug <span className="font-normal text-slate-400">(optional)</span>
-              </label>
-              <input
-                id="tenantSlug"
-                type="text"
-                value={tenantSlug}
-                onChange={(e) => setTenantSlug(e.target.value)}
-                placeholder="metroexpress-us"
-                className="mt-1 w-full rounded-lg border border-[#EAE7E1] px-3.5 py-2.5 text-sm focus:border-brand-600 focus:outline-none"
-              />
             </div>
 
             <button
@@ -166,11 +154,11 @@ export function LoginPage() {
           {import.meta.env.DEV && (
             <div className="mt-5 rounded-lg border border-[#EAE7E1] bg-slate-50 p-3 text-[11px] text-slate-600">
               <p className="font-semibold text-slate-700">Dev Seed Accounts (Password123!):</p>
-              <p className="mt-1">Super Admin: superadmin@axleway.us</p>
-              <p>Company Admin: admin@metroexpress.us</p>
-              <p>Dispatcher: ops@metroexpress.us</p>
-              <p>Delivery Agent: agent1@metroexpress.us</p>
-              <p>Broker Tenant: broker@pacificport.us</p>
+              <p className="mt-1">Super Admin: <span className="font-mono font-semibold">AXL-0001</span> (superadmin@axleway.us)</p>
+              <p>Company Admin: <span className="font-mono font-semibold">MET-0001</span> (admin@metroexpress.us)</p>
+              <p>Dispatcher: <span className="font-mono font-semibold">MET-0002</span> (ops@metroexpress.us)</p>
+              <p>Delivery Agent: <span className="font-mono font-semibold">MET-0003</span> (agent1@metroexpress.us)</p>
+              <p>Broker Tenant: <span className="font-mono font-semibold">PAC-0001</span> (broker@pacificport.us)</p>
             </div>
           )}
 

@@ -8,7 +8,7 @@ interface AuthContextValue {
   hasPermission: (permission: string) => boolean;
   hasAnyPermission: (permissions: string[]) => boolean;
   refreshUser: () => Promise<void>;
-  login: (email: string, password: string, tenantSlug?: string) => Promise<AuthUserProfile>;
+  login: (employeeId: string, password: string) => Promise<AuthUserProfile>;
   logout: () => Promise<void>;
   logoutAll: () => Promise<void>;
 }
@@ -34,10 +34,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void refreshUser();
   }, [refreshUser]);
 
-  const login = useCallback(async (email: string, password: string, tenantSlug?: string) => {
+  const login = useCallback(async (employeeId: string, password: string) => {
     const res = await apiRequest<{ user: AuthUserProfile }>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password, ...(tenantSlug ? { tenantSlug } : {}) }),
+      body: JSON.stringify({ employeeId, password }),
     });
     setUser(res.data.user);
     return res.data.user;

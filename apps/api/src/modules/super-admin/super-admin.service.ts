@@ -554,9 +554,29 @@ export class SuperAdminService {
         });
       }
 
+      const slugPrefix =
+        tenant.slug
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, '')
+          .slice(0, 3) || 'EMP';
+      let adminEmployeeId = `${slugPrefix}-0001`;
+      for (let seq = 1; seq <= 25; seq += 1) {
+        const candidate = `${slugPrefix}-${String(seq).padStart(4, '0')}`;
+        const taken = await tx.user.findUnique({
+          where: { employeeId: candidate },
+          select: { id: true },
+        });
+        if (!taken) {
+          adminEmployeeId = candidate;
+          break;
+        }
+      }
+
       const adminUser = await tx.user.create({
         data: {
           tenantId: tenant.id,
+          employeeId: adminEmployeeId,
           email: dto.adminEmail.trim().toLowerCase(),
           passwordHash: adminPasswordHash,
           firstName: dto.adminFirstName.trim(),
@@ -621,7 +641,16 @@ export class SuperAdminService {
         },
       });
 
-      return { tenant, company, branch, adminUser: { id: adminUser.id, email: adminUser.email } };
+      return {
+        tenant,
+        company,
+        branch,
+        adminUser: {
+          id: adminUser.id,
+          employeeId: adminUser.employeeId,
+          email: adminUser.email,
+        },
+      };
     });
   }
 

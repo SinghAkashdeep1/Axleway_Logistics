@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { BusinessType } from '@logistics/shared-types';
 import { isValidInternationalPhone } from '@logistics/validation';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 import {
   AlertCircle,
   ArrowLeft,
@@ -710,8 +711,7 @@ export function CompanyOnboardingPage() {
                 <label className="block text-xs font-semibold text-slate-700">
                   Initial Password (min 8 chars) *
                 </label>
-                <input
-                  type="password"
+                <PasswordInput
                   value={form.adminPassword}
                   onChange={(e) => update({ adminPassword: e.target.value })}
                   className={inputClass('adminPassword')}

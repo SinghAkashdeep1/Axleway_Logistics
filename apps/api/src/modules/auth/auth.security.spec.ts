@@ -19,58 +19,33 @@ describe('Phase 2 Security & Tenant Isolation', () => {
     const hash = await bcrypt.hash('Password123!', 4);
     const prisma = {
       user: {
-        findMany: jest.fn().mockResolvedValue([
-          {
-            id: 'u1',
-            tenantId: 't1',
-            email: 'suspended@metroexpress.ph',
-            passwordHash: hash,
-            status: UserStatus.SUSPENDED,
-            tenant: { status: TenantStatus.ACTIVE },
-            roleAssignments: [],
-            locationAssignments: [],
-          },
-        ]),
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'u1',
+          tenantId: 't1',
+          employeeId: 'MET-0001',
+          email: 'suspended@metroexpress.ph',
+          passwordHash: hash,
+          status: UserStatus.SUSPENDED,
+          tenant: { status: TenantStatus.ACTIVE },
+          roleAssignments: [],
+          locationAssignments: [],
+        }),
       },
       loginActivity: { create: jest.fn() },
     } as unknown as PrismaService;
 
     const service = new AuthService(prisma, config);
     await expect(
-      service.login({ email: 'suspended@metroexpress.ph', password: 'Password123!' }, {}),
+      service.login({ employeeId: 'met-0001', password: 'Password123!' }, {}),
     ).rejects.toThrow(ForbiddenException);
   });
 
-  it('requires tenantSlug when the same email exists in multiple organizations', async () => {
-    const loginActivityCreate = jest.fn();
-    const prisma = {
-      user: {
-        findMany: jest.fn().mockResolvedValue([
-          { id: 'u1', tenantId: 't1', email: 'shared@company.us' },
-          { id: 'u2', tenantId: 't2', email: 'shared@company.us' },
-        ]),
-      },
-      loginActivity: { create: loginActivityCreate },
-    } as unknown as PrismaService;
-
-    const service = new AuthService(prisma, config);
-    await expect(
-      service.login({ email: 'shared@company.us', password: 'Password123!' }, {}),
-    ).rejects.toThrow(BadRequestException);
-    expect(loginActivityCreate).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        email: 'shared@company.us',
-        success: false,
-        failureReason: 'TENANT_SLUG_REQUIRED',
-      }),
-    });
-  });
-
-  it('scopes login by tenantSlug when provided for a multi-organization email', async () => {
+  it('authenticates directly by globally unique employeeId without tenantSlug', async () => {
     const hash = await bcrypt.hash('Password123!', 4);
     const findFirst = jest.fn().mockResolvedValue({
       id: 'u2',
       tenantId: 't2',
+      employeeId: 'PAC-0001',
       email: 'shared@company.us',
       passwordHash: hash,
       status: UserStatus.SUSPENDED,
@@ -85,20 +60,95 @@ describe('Phase 2 Security & Tenant Isolation', () => {
 
     const service = new AuthService(prisma, config);
     await expect(
-      service.login(
-        { email: 'shared@company.us', password: 'Password123!', tenantSlug: 'PacificPort-US' },
-        {},
-      ),
+      service.login({ employeeId: 'pac-0001', password: 'Password123!' }, {}),
     ).rejects.toThrow(ForbiddenException);
     expect(findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          email: 'shared@company.us',
+          employeeId: 'PAC-0001',
           deletedAt: null,
-          tenant: { slug: 'pacificport-us' },
         },
       }),
     );
+  });
+
+  it('issues, verifies, and consumes a 6-digit OTP for password reset by employeeId', async () => {
+    const updateManyTokens = jest.fn().mockResolvedValue({ count: 0 });
+    const createToken = jest.fn().mockResolvedValue({ id: 'tok-1' });
+    const updateToken = jest.fn().mockResolvedValue({ id: 'tok-1' });
+    const updateUser = jest.fn().mockResolvedValue({ id: 'u1' });
+    const updateManySessions = jest.fn().mockResolvedValue({ count: 1 });
+
+    let savedHash = '';
+    createToken.mockImplementation(({ data }: { data: { tokenHash: string } }) => {
+      savedHash = data.tokenHash;
+      return Promise.resolve({ id: 'tok-1' });
+    });
+
+    const devConfig = {
+      ...config,
+      get: (key: string) => (key === 'NODE_ENV' ? 'development' : undefined),
+    } as unknown as ConfigService;
+
+    const prisma = {
+      user: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'u1',
+          tenantId: 't1',
+          employeeId: 'MET-0001',
+          email: 'admin@metroexpress.us',
+          status: UserStatus.ACTIVE,
+        }),
+        update: updateUser,
+      },
+      authToken: {
+        updateMany: updateManyTokens,
+        create: createToken,
+        findUnique: jest.fn().mockImplementation(({ where }: { where: { tokenHash: string } }) => {
+          if (where.tokenHash === savedHash) {
+            return Promise.resolve({
+              id: 'tok-1',
+              userId: 'u1',
+              type: 'PASSWORD_RESET',
+              usedAt: null,
+              expiresAt: new Date(Date.now() + 60_000),
+            });
+          }
+          return Promise.resolve(null);
+        }),
+        update: updateToken,
+      },
+      userSession: { updateMany: updateManySessions },
+      $transaction: jest.fn().mockImplementation((fn: (tx: unknown) => Promise<unknown>) =>
+        fn({
+          user: { update: updateUser },
+          authToken: { updateMany: updateManyTokens, create: createToken, update: updateToken },
+          userSession: { updateMany: updateManySessions },
+        }),
+      ),
+    } as unknown as PrismaService;
+
+    const service = new AuthService(prisma, devConfig);
+    const reqRes = await service.requestPasswordReset('met-0001');
+    expect(reqRes.accepted).toBe(true);
+    expect(reqRes.expiresInSeconds).toBe(120);
+    expect(reqRes.maskedEmail).toBe('a***n@metroexpress.us');
+    expect(reqRes.devOtp).toMatch(/^\d{6}$/);
+
+    await expect(service.verifyResetOtp('MET-0001', reqRes.devOtp!)).resolves.toEqual({
+      valid: true,
+    });
+    await expect(service.verifyResetOtp('MET-0001', '000000')).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.resetPassword({
+        employeeId: 'MET-0001',
+        otp: reqRes.devOtp!,
+        newPassword: 'NewPassword123!',
+      }),
+    ).resolves.toEqual({ reset: true });
+    expect(updateUser).toHaveBeenCalled();
+    expect(updateManySessions).toHaveBeenCalled();
   });
 
   it('rejects expired sessions during access validation', async () => {

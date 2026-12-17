@@ -75,6 +75,9 @@ export function ProfileMenu({
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-[#111827]">{fullName}</p>
+                <p className="truncate font-mono text-[11px] font-semibold text-[#E8501C]">
+                  {user?.employeeId}
+                </p>
                 <p className="truncate text-xs text-[#6B7280]">{user?.email}</p>
               </div>
             </div>

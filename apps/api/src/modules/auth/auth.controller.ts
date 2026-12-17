@@ -17,7 +17,13 @@ import type { AuthUserProfile } from '@logistics/shared-types';
 import { CurrentUser, Public } from '../../common/decorators/auth.decorators';
 import { hasPaginationQuery, paginateArray } from '../../common/pagination/pagination.util';
 import { AuthService, type AuthTokensBundle } from './auth.service';
-import { ForgotPasswordDto, LoginDto, ResetPasswordDto, VerifyEmailDto } from './dto/auth.dto';
+import {
+  ForgotPasswordDto,
+  LoginDto,
+  ResetPasswordDto,
+  VerifyEmailDto,
+  VerifyResetOtpDto,
+} from './dto/auth.dto';
 
 export const ACCESS_COOKIE = 'lf_access_token';
 export const REFRESH_COOKIE = 'lf_refresh_token';
@@ -110,16 +116,23 @@ export class AuthController {
 
   @Public()
   @Post('forgot-password')
-  @ApiOperation({ summary: 'Request password reset token' })
+  @ApiOperation({ summary: 'Send password reset OTP to the email integrated with Employee ID' })
   async forgotPassword(@Body() dto: ForgotPasswordDto) {
-    return this.authService.requestPasswordReset(dto.email);
+    return this.authService.requestPasswordReset(dto.employeeId);
+  }
+
+  @Public()
+  @Post('verify-reset-otp')
+  @ApiOperation({ summary: 'Verify password reset OTP for an Employee ID' })
+  async verifyResetOtp(@Body() dto: VerifyResetOtpDto) {
+    return this.authService.verifyResetOtp(dto.employeeId, dto.otp);
   }
 
   @Public()
   @Post('reset-password')
-  @ApiOperation({ summary: 'Reset password using valid reset token' })
+  @ApiOperation({ summary: 'Reset password using valid OTP or invitation token' })
   async resetPassword(@Body() dto: ResetPasswordDto) {
-    return this.authService.resetPassword(dto.token, dto.newPassword);
+    return this.authService.resetPassword(dto);
   }
 
   @Public()

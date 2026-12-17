@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { apiRequest, ApiClientError } from '@/lib/apiClient';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 
 export function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
@@ -60,14 +61,14 @@ export function ResetPasswordPage() {
               <label htmlFor="newPassword" className="block text-xs font-semibold text-slate-700">
                 New Password (min 8 chars)
               </label>
-              <input
+              <PasswordInput
                 id="newPassword"
-                type="password"
                 required
                 minLength={8}
+                wrapperClassName="mt-1"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
               />
             </div>
             <button

@@ -14,6 +14,7 @@ export function UsersPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const [employeeId, setEmployeeId] = useState('');
   const [email, setEmail] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -86,6 +87,9 @@ export function UsersPage() {
     setNotice(null);
     setError(null);
     setFormError(null);
+    if (employeeId.trim() && !/^[A-Za-z0-9_-]{3,40}$/.test(employeeId.trim())) {
+      return setFormError('Employee ID must be 3–40 characters (letters, numbers, hyphens, underscores).');
+    }
     if (!email.trim() || !/^\S+@\S+\.\S+$/.test(email.trim())) return setFormError('Enter a valid email address.');
     if (!firstName.trim() || firstName.trim().length > 80) return setFormError('First name is required and must be at most 80 characters.');
     if (middleName.trim().length > 80 || lastName.trim().length > 80) return setFormError('Middle and last names must be at most 80 characters.');
@@ -95,6 +99,7 @@ export function UsersPage() {
         {
           method: 'POST',
           body: JSON.stringify({
+            ...(employeeId.trim() ? { employeeId: employeeId.trim().toUpperCase() } : {}),
             email,
             firstName,
             middleName,
@@ -103,7 +108,10 @@ export function UsersPage() {
           }),
         },
       );
-      setNotice(`Invitation created for ${res.data.user.email}. The user can set a password with this link: ${res.data.inviteUrl}`);
+      setNotice(
+        `Invitation created for ${res.data.user.email} (Employee ID: ${res.data.user.employeeId}). The user can set a password with this link: ${res.data.inviteUrl}`,
+      );
+      setEmployeeId('');
       setEmail('');
       setFirstName('');
       setLastName('');
@@ -225,7 +233,14 @@ export function UsersPage() {
 
       {hasPermission('users:create') && (
         <Card title="Invite User" subtitle="Create an invited user with role assignment">
-          <form noValidate onSubmit={handleInvite} className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
+          <form noValidate onSubmit={handleInvite} className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-7">
+            <input
+              type="text"
+              placeholder="Employee ID (auto if blank)"
+              value={employeeId}
+              onChange={(e) => setEmployeeId(e.target.value)}
+              className="w-full min-w-0 rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm uppercase"
+            />
             <input
               type="email"
               placeholder="agent@metroexpress.us"
@@ -461,7 +476,9 @@ export function UsersPage() {
                       <p className="font-semibold text-[#111827]">
                         {[u.firstName, u.middleName, u.lastName].filter(Boolean).join(' ')}
                       </p>
-                      <p className="text-xs text-slate-500">{u.email}</p>
+                      <p className="text-xs text-slate-500">
+                        <span className="font-mono font-semibold text-slate-700">{u.employeeId}</span> · {u.email}
+                      </p>
                     </td>
                     <td className="py-3 pr-4 text-xs text-slate-700">
                       {u.roles.map((r) => r.name).join(', ') || 'No roles'}

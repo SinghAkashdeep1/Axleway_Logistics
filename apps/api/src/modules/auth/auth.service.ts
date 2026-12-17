@@ -7,7 +7,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { AuthTokenType, TenantStatus, UserStatus } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import * as jwt from 'jsonwebtoken';
 import * as nodemailer from 'nodemailer';
 import {
@@ -45,6 +45,13 @@ export function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
+function maskEmail(email: string): string {
+  const [local, domain] = email.split('@');
+  if (!local || !domain) return '***';
+  const visible = local.length <= 2 ? local[0] || '*' : `${local[0]}***${local[local.length - 1]}`;
+  return `${visible}@${domain}`;
+}
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -56,8 +63,7 @@ export class AuthService {
     dto: LoginDto,
     meta: { ipAddress?: string; userAgent?: string },
   ): Promise<AuthTokensBundle> {
-    const email = dto.email.trim().toLowerCase();
-    const tenantSlug = dto.tenantSlug?.trim().toLowerCase() || undefined;
+    const employeeId = dto.employeeId.trim().toUpperCase();
     const userInclude = {
       tenant: { include: { branding: true, subscription: true } },
       roleAssignments: {
@@ -72,59 +78,35 @@ export class AuthService {
       locationAssignments: true,
     } as const;
 
-    let user = null;
-    if (tenantSlug) {
-      user = await this.prisma.user.findFirst({
-        where: {
-          email,
-          deletedAt: null,
-          tenant: { slug: tenantSlug },
-        },
-        include: userInclude,
-      });
-    } else {
-      const matches = await this.prisma.user.findMany({
-        where: {
-          email,
-          deletedAt: null,
-        },
-        take: 2,
-        include: userInclude,
-      });
-      if (matches.length > 1) {
-        await this.recordLoginActivity({
-          email,
-          success: false,
-          failureReason: 'TENANT_SLUG_REQUIRED',
-          ...meta,
-        });
-        throw new BadRequestException({
-          code: 'TENANT_SLUG_REQUIRED',
-          message:
-            'Multiple organizations are associated with this email. Please enter your Organization Slug to sign in.',
-        });
-      }
-      user = matches[0] ?? null;
-    }
+    const user = await this.prisma.user.findFirst({
+      where: {
+        employeeId,
+        deletedAt: null,
+      },
+      include: userInclude,
+    });
 
     if (!user) {
       await this.recordLoginActivity({
-        email,
+        employeeId,
+        email: employeeId,
         success: false,
         failureReason: 'USER_NOT_FOUND',
         ...meta,
       });
       throw new UnauthorizedException({
         code: 'INVALID_CREDENTIALS',
-        message: 'Invalid email or password',
+        message: 'Invalid Employee ID or password',
       });
     }
 
+    const email = user.email;
     const passwordValid = await bcrypt.compare(dto.password, user.passwordHash);
     if (!passwordValid) {
       await this.recordLoginActivity({
         tenantId: user.tenantId,
         userId: user.id,
+        employeeId,
         email,
         success: false,
         failureReason: 'INVALID_PASSWORD',
@@ -132,7 +114,7 @@ export class AuthService {
       });
       throw new UnauthorizedException({
         code: 'INVALID_CREDENTIALS',
-        message: 'Invalid email or password',
+        message: 'Invalid Employee ID or password',
       });
     }
 
@@ -140,6 +122,7 @@ export class AuthService {
       await this.recordLoginActivity({
         tenantId: user.tenantId,
         userId: user.id,
+        employeeId,
         email,
         success: false,
         failureReason: `USER_${user.status}`,
@@ -155,6 +138,7 @@ export class AuthService {
       await this.recordLoginActivity({
         tenantId: user.tenantId,
         userId: user.id,
+        employeeId,
         email,
         success: false,
         failureReason: `TENANT_${user.tenant.status}`,
@@ -200,6 +184,7 @@ export class AuthService {
         data: {
           tenantId: user.tenantId,
           userId: user.id,
+          employeeId,
           email,
           success: true,
           ipAddress: meta.ipAddress ?? null,
@@ -363,25 +348,39 @@ export class AuthService {
     return { revokedCount: res.count };
   }
 
-  async requestPasswordReset(email: string): Promise<{ accepted: true; devToken?: string }> {
-    const normalized = email.trim().toLowerCase();
+  async requestPasswordReset(
+    employeeId: string,
+  ): Promise<{ accepted: true; expiresInSeconds: number; maskedEmail?: string; devOtp?: string }> {
+    const expiresInSeconds = 120;
+    const normalizedId = employeeId.trim().toUpperCase();
     const user = await this.prisma.user.findFirst({
-      where: { email: normalized, deletedAt: null, status: UserStatus.ACTIVE },
+      where: { employeeId: normalizedId, deletedAt: null, status: UserStatus.ACTIVE },
     });
 
     if (!user) {
-      return { accepted: true };
+      return { accepted: true, expiresInSeconds };
     }
 
-    const rawToken = randomBytes(32).toString('hex');
-    await this.prisma.authToken.create({
-      data: {
-        tenantId: user.tenantId,
-        userId: user.id,
-        type: AuthTokenType.PASSWORD_RESET,
-        tokenHash: sha256(rawToken),
-        expiresAt: new Date(Date.now() + 60 * 60 * 1000), // 1 hour
-      },
+    const otp = String(randomInt(100000, 1000000));
+    await this.prisma.$transaction(async (tx) => {
+      await tx.authToken.updateMany({
+        where: {
+          userId: user.id,
+          type: AuthTokenType.PASSWORD_RESET,
+          usedAt: null,
+        },
+        data: { usedAt: new Date() },
+      });
+
+      await tx.authToken.create({
+        data: {
+          tenantId: user.tenantId,
+          userId: user.id,
+          type: AuthTokenType.PASSWORD_RESET,
+          tokenHash: sha256(`${user.id}:${otp}`),
+          expiresAt: new Date(Date.now() + expiresInSeconds * 1000), // 2 minutes
+        },
+      });
     });
 
     const isDev = this.configService.get<string>('NODE_ENV') === 'development';
@@ -393,16 +392,8 @@ export class AuthService {
       pass: this.configService.get<string>('SMTP_PASS'),
       tlsRejectUnauthorized: this.configService.get<string>('SMTP_TLS_REJECT_UNAUTHORIZED'),
     });
-    const corsFirst = (this.configService.get<string>('CORS_ORIGINS') || 'http://localhost:5173')
-      .split(',')[0]
-      .trim();
-    const frontendUrl = (this.configService.get<string>('FRONTEND_URL') || corsFirst).replace(
-      /\/$/,
-      '',
-    );
-    const resetUrl = `${frontendUrl}/reset-password?token=${encodeURIComponent(rawToken)}`;
-    const resetSubject = 'Reset your password';
-    const resetText = `You requested a password reset. Open this link within 1 hour to set a new password:\n\n${resetUrl}\n\nIf you did not request this, you can safely ignore this email.`;
+    const resetSubject = 'Your password reset OTP';
+    const resetText = `You requested a password reset for Employee ID ${user.employeeId}.\n\nYour 6-digit verification OTP is: ${otp}\n\nThis code expires in 2 minutes. If you did not request this, you can safely ignore this email.`;
 
     if (isSendGridConfigured()) {
       await sendSendGridEmail({
@@ -428,29 +419,108 @@ export class AuthService {
       });
     }
 
-    return isDev ? { accepted: true, devToken: rawToken } : { accepted: true };
+    const maskedEmail = maskEmail(user.email);
+    return isDev
+      ? { accepted: true, expiresInSeconds, maskedEmail, devOtp: otp }
+      : { accepted: true, expiresInSeconds, maskedEmail };
   }
 
-  async resetPassword(rawToken: string, newPassword: string): Promise<{ reset: true }> {
+  async verifyResetOtp(employeeId: string, otp: string): Promise<{ valid: true }> {
+    const normalizedId = employeeId.trim().toUpperCase();
+    const user = await this.prisma.user.findFirst({
+      where: { employeeId: normalizedId, deletedAt: null, status: UserStatus.ACTIVE },
+      select: { id: true },
+    });
+
+    if (!user) {
+      throw new BadRequestException({
+        code: 'INVALID_OTP',
+        message: 'OTP is invalid or expired',
+      });
+    }
+
     const tokenRecord = await this.prisma.authToken.findUnique({
-      where: { tokenHash: sha256(rawToken) },
+      where: { tokenHash: sha256(`${user.id}:${otp.trim()}`) },
     });
 
     if (
       !tokenRecord ||
-      (tokenRecord.type !== AuthTokenType.PASSWORD_RESET && tokenRecord.type !== AuthTokenType.USER_INVITE) ||
+      tokenRecord.userId !== user.id ||
+      tokenRecord.type !== AuthTokenType.PASSWORD_RESET ||
       tokenRecord.usedAt !== null ||
       tokenRecord.expiresAt < new Date()
     ) {
       throw new BadRequestException({
-        code: 'INVALID_RESET_TOKEN',
-        message: tokenRecord?.type === AuthTokenType.USER_INVITE
-          ? 'Invitation link is invalid or expired'
-          : 'Password reset token is invalid or expired',
+        code: 'INVALID_OTP',
+        message: 'OTP is invalid or expired',
       });
     }
 
-    const passwordHash = await bcrypt.hash(newPassword, 10);
+    return { valid: true };
+  }
+
+  async resetPassword(dto: {
+    token?: string;
+    employeeId?: string;
+    otp?: string;
+    newPassword: string;
+  }): Promise<{ reset: true }> {
+    let tokenRecord = null;
+
+    if (dto.token) {
+      tokenRecord = await this.prisma.authToken.findUnique({
+        where: { tokenHash: sha256(dto.token) },
+      });
+
+      if (
+        !tokenRecord ||
+        (tokenRecord.type !== AuthTokenType.PASSWORD_RESET &&
+          tokenRecord.type !== AuthTokenType.USER_INVITE) ||
+        tokenRecord.usedAt !== null ||
+        tokenRecord.expiresAt < new Date()
+      ) {
+        throw new BadRequestException({
+          code: 'INVALID_RESET_TOKEN',
+          message:
+            tokenRecord?.type === AuthTokenType.USER_INVITE
+              ? 'Invitation link is invalid or expired'
+              : 'Password reset token is invalid or expired',
+        });
+      }
+    } else if (dto.employeeId && dto.otp) {
+      const normalizedId = dto.employeeId.trim().toUpperCase();
+      const user = await this.prisma.user.findFirst({
+        where: { employeeId: normalizedId, deletedAt: null, status: UserStatus.ACTIVE },
+        select: { id: true },
+      });
+
+      if (user) {
+        tokenRecord = await this.prisma.authToken.findUnique({
+          where: { tokenHash: sha256(`${user.id}:${dto.otp.trim()}`) },
+        });
+      }
+
+      if (
+        !user ||
+        !tokenRecord ||
+        tokenRecord.userId !== user.id ||
+        tokenRecord.type !== AuthTokenType.PASSWORD_RESET ||
+        tokenRecord.usedAt !== null ||
+        tokenRecord.expiresAt < new Date()
+      ) {
+        throw new BadRequestException({
+          code: 'INVALID_OTP',
+          message: 'OTP is invalid or expired',
+        });
+      }
+    } else {
+      throw new BadRequestException({
+        code: 'INVALID_RESET_REQUEST',
+        message: 'Provide either a reset token or Employee ID and OTP',
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(dto.newPassword, 10);
 
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({
@@ -555,6 +625,7 @@ export class AuthService {
       take: 25,
       select: {
         id: true,
+        employeeId: true,
         email: true,
         success: true,
         failureReason: true,
@@ -625,6 +696,7 @@ export class AuthService {
   private buildProfile(user: {
     id: string;
     tenantId: string;
+    employeeId: string;
     email: string;
     firstName: string;
     middleName?: string | null;
@@ -682,6 +754,7 @@ export class AuthService {
       tenantName: user.tenant.name,
       tenantSlug: user.tenant.slug,
       businessType: user.tenant.businessType,
+      employeeId: user.employeeId,
       email: user.email,
       firstName: user.firstName,
       middleName: user.middleName,
@@ -724,6 +797,7 @@ export class AuthService {
   private async recordLoginActivity(data: {
     tenantId?: string;
     userId?: string;
+    employeeId?: string;
     email: string;
     success: boolean;
     failureReason?: string;
@@ -734,6 +808,7 @@ export class AuthService {
       data: {
         tenantId: data.tenantId ?? null,
         userId: data.userId ?? null,
+        employeeId: data.employeeId ?? null,
         email: data.email,
         success: data.success,
         failureReason: data.failureReason ?? null,

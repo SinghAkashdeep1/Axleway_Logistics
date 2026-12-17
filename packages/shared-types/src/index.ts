@@ -109,6 +109,7 @@ export interface AuthUserProfile {
   tenantName: string;
   tenantSlug: string;
   businessType: BusinessType;
+  employeeId: string;
   email: string;
   firstName: string;
   middleName?: string | null;
@@ -152,6 +153,7 @@ export interface PermissionCatalogItem {
 export interface TenantUserSummary {
   id: string;
   tenantId: string;
+  employeeId: string;
   email: string;
   firstName: string;
   middleName?: string | null;

@@ -422,12 +422,14 @@ async function main(): Promise<void> {
       },
     },
     update: {
+      employeeId: 'MET-0001',
       passwordHash: devPasswordHash,
       emailVerifiedAt: new Date(),
       status: UserStatus.ACTIVE,
     },
     create: {
       tenantId: courierTenant.id,
+      employeeId: 'MET-0001',
       email: 'admin@metroexpress.us',
       passwordHash: devPasswordHash,
       firstName: 'Jordan',
@@ -446,12 +448,14 @@ async function main(): Promise<void> {
       },
     },
     update: {
+      employeeId: 'MET-0002',
       passwordHash: devPasswordHash,
       emailVerifiedAt: new Date(),
       status: UserStatus.ACTIVE,
     },
     create: {
       tenantId: courierTenant.id,
+      employeeId: 'MET-0002',
       email: 'ops@metroexpress.us',
       passwordHash: devPasswordHash,
       firstName: 'Claire',
@@ -559,12 +563,14 @@ async function main(): Promise<void> {
       },
     },
     update: {
+      employeeId: 'PAC-0001',
       passwordHash: devPasswordHash,
       emailVerifiedAt: new Date(),
       status: UserStatus.ACTIVE,
     },
     create: {
       tenantId: brokerTenant.id,
+      employeeId: 'PAC-0001',
       email: 'broker@pacificport.us',
       passwordHash: devPasswordHash,
       firstName: 'Marcus',
@@ -810,6 +816,7 @@ async function main(): Promise<void> {
       },
     },
     update: {
+      employeeId: 'AXL-0001',
       passwordHash: devPasswordHash,
       isPlatformAdmin: true,
       emailVerifiedAt: new Date(),
@@ -817,6 +824,7 @@ async function main(): Promise<void> {
     },
     create: {
       tenantId: platformTenant.id,
+      employeeId: 'AXL-0001',
       email: 'superadmin@axleway.us',
       passwordHash: devPasswordHash,
       firstName: 'Platform',
@@ -861,12 +869,14 @@ async function main(): Promise<void> {
   const agentUser = await prisma.user.upsert({
     where: { tenantId_email: { tenantId: courierTenant.id, email: 'agent1@metroexpress.us' } },
     update: {
+      employeeId: 'MET-0003',
       passwordHash: devPasswordHash,
       emailVerifiedAt: new Date(),
       status: UserStatus.ACTIVE,
     },
     create: {
       tenantId: courierTenant.id,
+      employeeId: 'MET-0003',
       email: 'agent1@metroexpress.us',
       passwordHash: devPasswordHash,
       firstName: 'Devon',

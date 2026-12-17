@@ -1,41 +1,61 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 export class LoginDto {
-  @ApiProperty({ example: 'admin@metroexpress.us' })
-  @IsEmail()
-  @MaxLength(180)
-  email!: string;
+  @ApiProperty({ example: 'MET-0001' })
+  @IsString()
+  @MinLength(3)
+  @MaxLength(64)
+  employeeId!: string;
 
   @ApiProperty({ example: 'Password123!' })
   @IsString()
   @MinLength(6)
   @MaxLength(128)
   password!: string;
-
-  @ApiPropertyOptional({
-    example: 'metroexpress-us',
-    description: 'Optional tenant slug if email exists across multiple tenants',
-  })
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  tenantSlug?: string;
 }
 
 export class ForgotPasswordDto {
-  @ApiProperty({ example: 'admin@metroexpress.us' })
-  @IsEmail()
-  @MaxLength(180)
-  email!: string;
+  @ApiProperty({ example: 'MET-0001' })
+  @IsString()
+  @MinLength(3)
+  @MaxLength(64)
+  employeeId!: string;
+}
+
+export class VerifyResetOtpDto {
+  @ApiProperty({ example: 'MET-0001' })
+  @IsString()
+  @MinLength(3)
+  @MaxLength(64)
+  employeeId!: string;
+
+  @ApiProperty({ example: '123456' })
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'OTP must be a 6-digit code' })
+  otp!: string;
 }
 
 export class ResetPasswordDto {
-  @ApiProperty()
+  @ApiPropertyOptional()
+  @IsOptional()
   @IsString()
   @MinLength(16)
   @MaxLength(256)
-  token!: string;
+  token?: string;
+
+  @ApiPropertyOptional({ example: 'MET-0001' })
+  @IsOptional()
+  @IsString()
+  @MinLength(3)
+  @MaxLength(64)
+  employeeId?: string;
+
+  @ApiPropertyOptional({ example: '123456' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'OTP must be a 6-digit code' })
+  otp?: string;
 
   @ApiProperty({ minLength: 8 })
   @IsString()
