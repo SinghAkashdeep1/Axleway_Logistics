@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { BusinessType } from '@logistics/shared-types';
+import type { BusinessType, InquiryType } from '@logistics/shared-types';
 import { ArrowRight, Inbox, Mail, Phone, RefreshCw } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
@@ -8,7 +8,6 @@ import { useBackendPagination } from '@/hooks/usePagination';
 import { apiRequest, ApiClientError } from '@/lib/apiClient';
 
 type InquiryStatus = 'NEW' | 'CONTACTED' | 'QUALIFIED' | 'CLOSED';
-type InquiryType = 'DEMO_REQUEST' | 'ENTERPRISE_QUOTE' | 'GENERAL_CONTACT';
 
 interface MarketingInquiryRow {
   id: string;
@@ -139,7 +138,6 @@ export function SuperAdminInquiriesPage() {
           <option value="">All Inquiry Types</option>
           <option value="GENERAL_CONTACT">General Contact</option>
           <option value="DEMO_REQUEST">Demo Request</option>
-          <option value="ENTERPRISE_QUOTE">Enterprise Quote</option>
         </select>
         <span className="ml-auto text-xs text-slate-500">
           Showing <strong>{inquiries.length}</strong> inquiries

@@ -1,6 +1,7 @@
 import type {
   CreateInquiryPayload,
   CreateInquiryResult,
+  InquiryType,
   PublicTrackingResult,
 } from '@logistics/shared-types';
 import { ApiClientError, apiRequest } from '@/lib/apiClient';
@@ -18,7 +19,7 @@ export async function submitPublicInquiry(
 export interface PublicInquiryStatusResult {
   id: string;
   referenceId?: string;
-  inquiryType: 'DEMO_REQUEST' | 'ENTERPRISE_QUOTE' | 'GENERAL_CONTACT';
+  inquiryType: InquiryType;
   status: 'NEW' | 'CONTACTED' | 'QUALIFIED' | 'CLOSED';
   fullName: string;
   companyName: string;
