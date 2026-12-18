@@ -13,6 +13,7 @@ import * as bcrypt from 'bcryptjs';
 import { randomBytes } from 'node:crypto';
 import * as nodemailer from 'nodemailer';
 import {
+  buildUserInviteEmail,
   getDefaultFromEmail,
   getSmtpTransportConfig,
   isSendGridConfigured,
@@ -281,8 +282,12 @@ export class UsersService {
     const companyName = tenant?.branding?.displayName || tenant?.name || 'Axleway';
     const frontendUrl = (this.configService?.get<string>('FRONTEND_URL') || 'http://localhost:5173').replace(/\/$/, '');
     const inviteUrl = `${frontendUrl}/reset-password?token=${encodeURIComponent(rawInviteToken)}&invite=1`;
-    const inviteSubject = `Set up your ${companyName} account`;
-    const inviteText = `You have been invited to ${companyName}.\n\nYour Employee ID for signing in is: ${created.employeeId}\n\nSet your password within 72 hours using this link:\n\n${inviteUrl}`;
+    const { subject: inviteSubject, text: inviteText, html: inviteHtml } = buildUserInviteEmail({
+      brandName: companyName,
+      employeeId: created.employeeId,
+      inviteUrl,
+      expiresHours: 72,
+    });
     const smtpConfig = getSmtpTransportConfig({
       host: this.configService?.get<string>('SMTP_HOST'),
       port: this.configService?.get<string>('SMTP_PORT'),
@@ -299,6 +304,7 @@ export class UsersService {
           to: email,
           subject: inviteSubject,
           text: inviteText,
+          html: inviteHtml,
           from:
             this.configService?.get<string>('SENDGRID_FROM_EMAIL') ||
             this.configService?.get<string>('SMTP_FROM') ||
@@ -318,6 +324,7 @@ export class UsersService {
           to: email,
           subject: inviteSubject,
           text: inviteText,
+          html: inviteHtml,
         });
         emailSent = true;
       } catch (err) {

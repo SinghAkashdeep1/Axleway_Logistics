@@ -129,6 +129,12 @@ export function RolesPage() {
   const [savingPerms, setSavingPerms] = useState(false);
   const editorRef = useRef<HTMLDivElement>(null);
 
+  const [editingRole, setEditingRole] = useState<RoleSummary | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
+  const [savingRole, setSavingRole] = useState(false);
+
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -167,6 +173,71 @@ export function RolesPage() {
   const loadRoles = useCallback(async () => {
     await reloadRoles();
   }, [reloadRoles]);
+
+  const openEditModal = (role: RoleSummary) => {
+    setEditingRole(role);
+    setEditName(role.name);
+    setEditDescription(role.description ?? '');
+    setEditError(null);
+  };
+
+  const closeEditModal = useCallback(() => {
+    if (savingRole) return;
+    setEditingRole(null);
+    setEditError(null);
+  }, [savingRole]);
+
+  useEffect(() => {
+    if (!editingRole) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeEditModal();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [editingRole, closeEditModal]);
+
+  const handleSaveRole = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingRole) return;
+
+    const trimmedName = editName.trim();
+    const trimmedDescription = editDescription.trim();
+
+    if (trimmedName.length < 2 || trimmedName.length > 100) {
+      setEditError('Role name must be between 2 and 100 characters.');
+      return;
+    }
+    if (trimmedDescription.length > 255) {
+      setEditError('Description must be 255 characters or fewer.');
+      return;
+    }
+
+    const existingDescription = (editingRole.description ?? '').trim();
+    if (trimmedName === editingRole.name && trimmedDescription === existingDescription) {
+      setEditingRole(null);
+      return;
+    }
+
+    setSavingRole(true);
+    setEditError(null);
+    setError(null);
+    try {
+      await apiRequest(`/roles/${editingRole.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: trimmedName,
+          description: trimmedDescription,
+        }),
+      });
+      setNotice(`Role "${trimmedName}" updated.`);
+      setEditingRole(null);
+      await loadRoles();
+    } catch (err) {
+      setEditError(err instanceof ApiClientError ? err.message : 'Role update failed');
+    } finally {
+      setSavingRole(false);
+    }
+  };
 
   const handleCreateRole = async (e: FormEvent) => {
     e.preventDefault();
@@ -474,21 +545,7 @@ export function RolesPage() {
                       <>
                         <button
                           type="button"
-                          onClick={async () => {
-                            const nextName = window.prompt('Update role name:', r.name);
-                            if (!nextName || !nextName.trim() || nextName.trim() === r.name) return;
-                            setError(null);
-                            try {
-                              await apiRequest(`/roles/${r.id}`, {
-                                method: 'PATCH',
-                                body: JSON.stringify({ name: nextName.trim() }),
-                              });
-                              setNotice(`Role "${nextName.trim()}" updated.`);
-                              await loadRoles();
-                            } catch (err) {
-                              setError(err instanceof ApiClientError ? err.message : 'Role update failed');
-                            }
-                          }}
+                          onClick={() => openEditModal(r)}
                           title="Edit role"
                           aria-label={`Edit ${r.name}`}
                           className="group relative inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#EAE7E1] text-slate-700 hover:bg-slate-50"
@@ -848,6 +905,107 @@ export function RolesPage() {
               </div>
             )}
           </Card>
+        </div>
+      )}
+
+      {editingRole && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-role-modal-title"
+          onClick={closeEditModal}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#111827]/50 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-[20px] border border-[#EAE7E1] bg-white p-6 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FAF9F7] border border-[#EAE7E1] text-[#111827]">
+                  <Pencil className="h-4 w-4" />
+                </span>
+                <div>
+                  <h2 id="edit-role-modal-title" className="text-base font-bold text-[#111827]">
+                    Edit Role
+                  </h2>
+                  <p className="font-mono text-xs text-slate-500">{editingRole.code}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Close edit role dialog"
+                onClick={closeEditModal}
+                disabled={savingRole}
+                className="rounded-full p-1.5 text-[#8A8F98] hover:bg-[#FAF9F7] hover:text-[#111827] disabled:opacity-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form noValidate onSubmit={handleSaveRole} className="mt-5 space-y-4">
+              <div>
+                <label
+                  htmlFor="edit-role-name"
+                  className="block text-xs font-semibold text-[#111827]"
+                >
+                  Role Name
+                </label>
+                <input
+                  id="edit-role-name"
+                  type="text"
+                  autoFocus
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  placeholder="Enter role name"
+                  maxLength={100}
+                  className="mt-1.5 w-full rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm text-[#111827] focus:border-[#111827] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="edit-role-description"
+                  className="block text-xs font-semibold text-[#111827]"
+                >
+                  Description <span className="font-normal text-slate-400">(optional)</span>
+                </label>
+                <textarea
+                  id="edit-role-description"
+                  rows={3}
+                  value={editDescription}
+                  onChange={(e) => setEditDescription(e.target.value)}
+                  placeholder="Describe what this role is responsible for"
+                  maxLength={255}
+                  className="mt-1.5 w-full resize-none rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm text-[#111827] focus:border-[#111827] focus:outline-none"
+                />
+              </div>
+
+              {editError && (
+                <p className="text-sm text-rose-700" role="alert">
+                  {editError}
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={closeEditModal}
+                  disabled={savingRole}
+                  className="rounded-full border border-[#EAE7E1] px-4 py-2 text-sm font-medium text-[#111827] hover:bg-[#FAF9F7] disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingRole}
+                  className="inline-flex items-center justify-center rounded-full bg-[#111827] px-5 py-2 text-sm font-semibold text-white hover:bg-[#1F2937] disabled:opacity-60"
+                >
+                  {savingRole ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

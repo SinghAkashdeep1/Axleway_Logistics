@@ -11,6 +11,7 @@ import { InAppNotificationSeverity } from '@prisma/client';
 import { createHash, randomInt } from 'node:crypto';
 import * as nodemailer from 'nodemailer';
 import {
+  buildInquiryOtpEmail,
   getDefaultFromEmail,
   getSmtpTransportConfig,
   isSendGridConfigured,
@@ -165,10 +166,8 @@ export class MarketingService {
     };
   }
 
-  async requestInquiryStatusOtp(id: string, email: string, sourceIp?: string) {
+  async requestInquiryStatusOtp(id: string, email: string, _sourceIp?: string) {
     const { normalizedId, cleanEmail, where } = this.parseLookupParams(id, email);
-
-    await this.enforceRateLimit(sourceIp);
 
     const record = await this.prisma.marketingInquiry.findFirst({
       where,
@@ -210,8 +209,13 @@ export class MarketingService {
     }
 
     let emailSent = false;
-    const otpSubject = `Your ${platformName} Inquiry Verification OTP`;
-    const otpText = `Hello ${record.fullName},\n\nYour 4-digit OTP to view your inquiry status (${normalizedId}) is: ${otp}\n\nThis code expires in 10 minutes.`;
+    const { subject: otpSubject, text: otpText, html: otpHtml } = buildInquiryOtpEmail({
+      brandName: platformName,
+      recipientName: record.fullName,
+      referenceId: normalizedId,
+      otp,
+      expiresMinutes: 10,
+    });
     const smtpConfig = getSmtpTransportConfig();
 
     if (isSendGridConfigured()) {
@@ -220,6 +224,7 @@ export class MarketingService {
           to: cleanEmail,
           subject: otpSubject,
           text: otpText,
+          html: otpHtml,
         });
         emailSent = true;
       } catch (err) {
@@ -236,6 +241,7 @@ export class MarketingService {
           to: cleanEmail,
           subject: otpSubject,
           text: otpText,
+          html: otpHtml,
         });
         emailSent = true;
       } catch (err) {

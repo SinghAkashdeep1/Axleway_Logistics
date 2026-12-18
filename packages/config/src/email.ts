@@ -54,7 +54,9 @@ export function getSmtpTransportConfig(overrides?: {
   const host = (overrides?.host ?? process.env.SMTP_HOST)?.trim();
   if (!host) return null;
 
-  const port = Number(overrides?.port ?? process.env.SMTP_PORT ?? 587);
+  const rawPort = overrides?.port ?? process.env.SMTP_PORT;
+  const port =
+    rawPort !== undefined && String(rawPort).trim() !== '' ? Number(rawPort) : 587;
   const rawSecure = overrides?.secure ?? process.env.SMTP_SECURE;
   const secure = rawSecure === true || rawSecure === 'true' || port === 465;
 

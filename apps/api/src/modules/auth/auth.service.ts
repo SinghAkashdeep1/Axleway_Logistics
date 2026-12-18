@@ -11,6 +11,7 @@ import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import * as jwt from 'jsonwebtoken';
 import * as nodemailer from 'nodemailer';
 import {
+  buildPasswordResetOtpEmail,
   getDefaultFromEmail,
   getSmtpTransportConfig,
   isSendGridConfigured,
@@ -392,14 +393,18 @@ export class AuthService {
       pass: this.configService.get<string>('SMTP_PASS'),
       tlsRejectUnauthorized: this.configService.get<string>('SMTP_TLS_REJECT_UNAUTHORIZED'),
     });
-    const resetSubject = 'Your password reset OTP';
-    const resetText = `You requested a password reset for Employee ID ${user.employeeId}.\n\nYour 6-digit verification OTP is: ${otp}\n\nThis code expires in 2 minutes. If you did not request this, you can safely ignore this email.`;
+    const { subject: resetSubject, text: resetText, html: resetHtml } = buildPasswordResetOtpEmail({
+      employeeId: user.employeeId,
+      otp,
+      expiresMinutes: 2,
+    });
 
     if (isSendGridConfigured()) {
       await sendSendGridEmail({
         to: user.email,
         subject: resetSubject,
         text: resetText,
+        html: resetHtml,
         from:
           this.configService.get<string>('SENDGRID_FROM_EMAIL') ||
           this.configService.get<string>('SMTP_FROM') ||
@@ -416,6 +421,7 @@ export class AuthService {
         to: user.email,
         subject: resetSubject,
         text: resetText,
+        html: resetHtml,
       });
     }
 

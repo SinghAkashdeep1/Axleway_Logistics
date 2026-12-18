@@ -53,3 +53,4 @@ export const APP_CONSTANTS = {
 } as const;
 
 export * from './email';
+export * from './email-templates';
