@@ -70,6 +70,7 @@ export class UpdateAgentDto {
   @IsInternationalPhone({ allowEmpty: true })
   phone?: string;
 
+  @ApiPropertyOptional() @IsOptional() @IsString() userId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() hubId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) zoneName?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(60) vehicleType?: string;

@@ -272,7 +272,14 @@ export function DeliveriesPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F0EDE6]">
-              {assignments.map((a) => (
+              {assignments.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-8 text-center text-slate-500">
+                    No active delivery assignments found.
+                  </td>
+                </tr>
+              ) : (
+                assignments.map((a) => (
                 <tr key={a.id}>
                   <td className="py-3 pr-4">
                     <Link
@@ -287,17 +294,29 @@ export function DeliveriesPage() {
                   </td>
                   <td className="py-3 pr-4 font-mono text-slate-600">{a.batchCode ?? '—'}</td>
                   <td className="py-3 pr-4">
-                    <select
-                      value={a.agent.id}
-                      onChange={(e) => void handleReassign(a.shipment.id, e.target.value)}
-                      className="rounded border border-[#EAE7E1] bg-white px-2 py-1"
-                    >
-                      {agents.map((ag) => (
-                        <option key={ag.id} value={ag.id}>
-                          {ag.fullName}
-                        </option>
-                      ))}
-                    </select>
+                    {agents.length === 0 ? (
+                      a.agent?.fullName ? (
+                        <span className="font-medium text-[#111827]">{a.agent.fullName}</span>
+                      ) : (
+                        <span className="italic text-slate-400">No agent assigned</span>
+                      )
+                    ) : (
+                      <select
+                        value={a.agent?.id ?? ''}
+                        onChange={(e) => void handleReassign(a.shipment.id, e.target.value)}
+                        className="rounded border border-[#EAE7E1] bg-white px-2 py-1"
+                      >
+                        {!a.agent && <option value="">Unassigned</option>}
+                        {a.agent && !agents.some((ag) => ag.id === a.agent.id) && (
+                          <option value={a.agent.id}>{a.agent.fullName}</option>
+                        )}
+                        {agents.map((ag) => (
+                          <option key={ag.id} value={ag.id}>
+                            {ag.fullName}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                   </td>
                   <td className="py-3 pr-4">
                     <StatusBadge label={a.shipment.status} tone="info" />
@@ -332,7 +351,8 @@ export function DeliveriesPage() {
                     )}
                   </td>
                 </tr>
-              ))}
+                ))
+              )}
             </tbody>
           </table>
         </div>
