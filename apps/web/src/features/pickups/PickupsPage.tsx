@@ -44,6 +44,17 @@ export function PickupsPage() {
   const [error, setError] = useState<string | null>(null);
   useBannerToasts(error, setError);
 
+  // Schedule & Fail custom modal state
+  const [scheduleTarget, setScheduleTarget] = useState<PickupRow | null>(null);
+  const [scheduleDateTime, setScheduleDateTime] = useState('');
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
+  const [scheduleSubmitting, setScheduleSubmitting] = useState(false);
+
+  const [failTarget, setFailTarget] = useState<PickupRow | null>(null);
+  const [failReason, setFailReason] = useState('');
+  const [failError, setFailError] = useState<string | null>(null);
+  const [failSubmitting, setFailSubmitting] = useState(false);
+
   const {
     items: pickups,
     total,
@@ -128,36 +139,76 @@ export function PickupsPage() {
     await load();
   };
 
-  const schedulePickup = async (pickupId: string) => {
-    const val = window.prompt('Enter scheduled pickup date/time (YYYY-MM-DDTHH:MM):');
-    if (!val) return;
-    const parsed = new Date(val);
-    if (Number.isNaN(parsed.getTime())) {
-      setError('Invalid date/time format.');
-      return;
-    }
-    try {
-      await apiRequest(`/pickups/${pickupId}/schedule`, {
-        method: 'PATCH',
-        body: JSON.stringify({ scheduledAt: parsed.toISOString() }),
-      });
-      await load();
-    } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Failed to schedule pickup');
+  const openScheduleModal = (pickup: PickupRow) => {
+    setScheduleTarget(pickup);
+    setScheduleError(null);
+    if (pickup.scheduledAt) {
+      const d = new Date(pickup.scheduledAt);
+      const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+        .toISOString()
+        .slice(0, 16);
+      setScheduleDateTime(local);
+    } else {
+      setScheduleDateTime('');
     }
   };
 
-  const failPickup = async (pickupId: string) => {
-    const reason = window.prompt('Enter reason for failed pickup (min 3 characters):');
-    if (!reason || reason.trim().length < 3) return;
+  const handleScheduleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!scheduleTarget) return;
+    if (!scheduleDateTime) {
+      setScheduleError('Please select a scheduled date and time.');
+      return;
+    }
+    const parsed = new Date(scheduleDateTime);
+    if (Number.isNaN(parsed.getTime())) {
+      setScheduleError('Invalid date/time format.');
+      return;
+    }
+    setScheduleSubmitting(true);
+    setScheduleError(null);
     try {
-      await apiRequest(`/pickups/${pickupId}/fail`, {
-        method: 'POST',
-        body: JSON.stringify({ reason: reason.trim() }),
+      await apiRequest(`/pickups/${scheduleTarget.id}/schedule`, {
+        method: 'PATCH',
+        body: JSON.stringify({ scheduledAt: parsed.toISOString() }),
       });
+      setScheduleTarget(null);
+      setScheduleDateTime('');
       await load();
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Failed to mark pickup failed');
+      setScheduleError(err instanceof ApiClientError ? err.message : 'Failed to schedule pickup');
+    } finally {
+      setScheduleSubmitting(false);
+    }
+  };
+
+  const openFailModal = (pickup: PickupRow) => {
+    setFailTarget(pickup);
+    setFailReason('');
+    setFailError(null);
+  };
+
+  const handleFailSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!failTarget) return;
+    if (failReason.trim().length < 3) {
+      setFailError('Please enter a failure reason (at least 3 characters).');
+      return;
+    }
+    setFailSubmitting(true);
+    setFailError(null);
+    try {
+      await apiRequest(`/pickups/${failTarget.id}/fail`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: failReason.trim() }),
+      });
+      setFailTarget(null);
+      setFailReason('');
+      await load();
+    } catch (err) {
+      setFailError(err instanceof ApiClientError ? err.message : 'Failed to mark pickup failed');
+    } finally {
+      setFailSubmitting(false);
     }
   };
 
@@ -321,7 +372,7 @@ export function PickupsPage() {
                       <div className="flex flex-wrap gap-1.5">
                         <button
                           type="button"
-                          onClick={() => void schedulePickup(p.id)}
+                          onClick={() => openScheduleModal(p)}
                           className="rounded border border-[#EAE7E1] px-2 py-1 font-medium hover:bg-slate-50"
                         >
                           Schedule
@@ -336,7 +387,7 @@ export function PickupsPage() {
                         {p.status !== 'FAILED' && (
                           <button
                             type="button"
-                            onClick={() => void failPickup(p.id)}
+                            onClick={() => openFailModal(p)}
                             className="rounded border border-rose-200 bg-rose-50 px-2 py-1 font-medium text-rose-700 hover:bg-rose-100"
                           >
                             Fail
@@ -359,6 +410,123 @@ export function PickupsPage() {
           itemLabel="pickups"
         />
       </Card>
+
+      {scheduleTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="schedule-pickup-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#111827]/50 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md rounded-[20px] border border-[#EAE7E1] bg-white p-6 shadow-2xl">
+            <h2 id="schedule-pickup-title" className="text-base font-bold text-[#111827]">
+              Schedule Pickup — {scheduleTarget.pickupRef}
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              {scheduleTarget.customerName} · {scheduleTarget.city}
+            </p>
+            <form noValidate onSubmit={handleScheduleSubmit} className="mt-4 space-y-4">
+              <div>
+                <label
+                  htmlFor="schedule-pickup-datetime"
+                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                >
+                  Scheduled Date &amp; Time
+                </label>
+                <input
+                  id="schedule-pickup-datetime"
+                  type="datetime-local"
+                  value={scheduleDateTime}
+                  onChange={(e) => {
+                    setScheduleDateTime(e.target.value);
+                    if (scheduleError) setScheduleError(null);
+                  }}
+                  className="w-full rounded-lg border border-[#EAE7E1] px-3 py-2 text-xs text-[#111827] focus:border-[#E8501C] focus:outline-none"
+                />
+                {scheduleError && (
+                  <p className="mt-1 text-xs font-medium text-rose-600">{scheduleError}</p>
+                )}
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setScheduleTarget(null)}
+                  disabled={scheduleSubmitting}
+                  className="rounded-full border border-[#EAE7E1] px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={scheduleSubmitting}
+                  className="rounded-full bg-gradient-to-r from-[#F05A24] to-[#E24B18] px-4 py-2 text-xs font-semibold text-white shadow-[0_4px_12px_rgba(232,80,28,0.22)] hover:opacity-95 disabled:opacity-60"
+                >
+                  {scheduleSubmitting ? 'Saving...' : 'Save Schedule'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {failTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="fail-pickup-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#111827]/50 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md rounded-[20px] border border-[#EAE7E1] bg-white p-6 shadow-2xl">
+            <h2 id="fail-pickup-title" className="text-base font-bold text-[#111827]">
+              Record Failed Pickup — {failTarget.pickupRef}
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              {failTarget.customerName} · {failTarget.city}
+            </p>
+            <form noValidate onSubmit={handleFailSubmit} className="mt-4 space-y-4">
+              <div>
+                <label
+                  htmlFor="fail-pickup-reason"
+                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                >
+                  Failure Reason (min 3 characters)
+                </label>
+                <textarea
+                  id="fail-pickup-reason"
+                  rows={3}
+                  placeholder="e.g. Shipper unavailable at pickup address"
+                  value={failReason}
+                  onChange={(e) => {
+                    setFailReason(e.target.value);
+                    if (failError) setFailError(null);
+                  }}
+                  className="w-full rounded-lg border border-[#EAE7E1] px-3 py-2 text-xs text-[#111827] focus:border-[#E8501C] focus:outline-none"
+                />
+                {failError && (
+                  <p className="mt-1 text-xs font-medium text-rose-600">{failError}</p>
+                )}
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFailTarget(null)}
+                  disabled={failSubmitting}
+                  className="rounded-full border border-[#EAE7E1] px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={failSubmitting}
+                  className="rounded-full bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+                >
+                  {failSubmitting ? 'Submitting...' : 'Mark Pickup Failed'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
