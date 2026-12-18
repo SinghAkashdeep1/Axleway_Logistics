@@ -112,6 +112,13 @@ export class InviteUserDto {
   @IsArray()
   @IsString({ each: true })
   roleIds?: string[];
+
+  @ApiPropertyOptional({ minLength: 8, description: 'Optional initial password set by admin' })
+  @IsOptional()
+  @IsString()
+  @MinLength(8)
+  @MaxLength(128)
+  password?: string;
 }
 
 export class UpdateUserDto {
@@ -140,6 +147,13 @@ export class UpdateUserDto {
   @IsString()
   @MaxLength(32)
   phone?: string;
+
+  @ApiPropertyOptional({ minLength: 8, description: 'Optional new password set by admin' })
+  @IsOptional()
+  @IsString()
+  @MinLength(8)
+  @MaxLength(128)
+  password?: string;
 }
 
 export class UpdateUserStatusDto {

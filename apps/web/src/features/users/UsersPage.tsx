@@ -1,13 +1,31 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { LocationType, RoleSummary, TenantUserSummary } from '@logistics/shared-types';
 import { StatusBadge } from '@logistics/ui';
-import { Activity, MapPin, Pencil, UserPlus } from 'lucide-react';
+import { Activity, Check, Copy, Link2, MapPin, Pencil, UserPlus } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { useBannerToasts } from '@/components/feedback/ToastContext';
 import { Pagination } from '@/components/ui/Pagination';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 import { useBackendPagination } from '@/hooks/usePagination';
 import { apiRequest, ApiClientError } from '@/lib/apiClient';
 import { useAuth } from '@/features/auth/AuthContext';
+
+function normalizeInviteUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    if (
+      typeof window !== 'undefined' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') &&
+      window.location.hostname !== 'localhost' &&
+      window.location.hostname !== '127.0.0.1'
+    ) {
+      return `${window.location.origin}${parsed.pathname}${parsed.search}`;
+    }
+    return rawUrl;
+  } catch {
+    return rawUrl;
+  }
+}
 
 export function UsersPage() {
   const { hasPermission } = useAuth();
@@ -21,8 +39,16 @@ export function UsersPage() {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [middleName, setMiddleName] = useState('');
+  const [password, setPassword] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>([]);
+  const [latestInvite, setLatestInvite] = useState<{
+    email: string;
+    employeeId: string;
+    inviteUrl: string;
+    emailSent?: boolean;
+  } | null>(null);
+  const [copiedInvite, setCopiedInvite] = useState(false);
 
   const [locUserId, setLocUserId] = useState<string | null>(null);
   const [locType, setLocType] = useState<LocationType>('HUB');
@@ -32,6 +58,7 @@ export function UsersPage() {
   const [editUserId, setEditUserId] = useState<string | null>(null);
   const [editFirstName, setEditFirstName] = useState('');
   const [editLastName, setEditLastName] = useState('');
+  const [editPassword, setEditPassword] = useState('');
   const [editRoleIds, setEditRoleIds] = useState<string[]>([]);
 
   const [activityUser, setActivityUser] = useState<{
@@ -95,6 +122,7 @@ export function UsersPage() {
     if (!email.trim() || !/^\S+@\S+\.\S+$/.test(email.trim())) return setFormError('Enter a valid email address.');
     if (!firstName.trim() || firstName.trim().length > 80) return setFormError('First name is required and must be at most 80 characters.');
     if (middleName.trim().length > 80 || lastName.trim().length > 80) return setFormError('Middle and last names must be at most 80 characters.');
+    if (password && password.length < 8) return setFormError('Password must be at least 8 characters if provided.');
     try {
       const res = await apiRequest<{ user: TenantUserSummary; inviteUrl: string; emailSent?: boolean }>(
         '/users/invite',
@@ -107,22 +135,70 @@ export function UsersPage() {
             middleName,
             lastName,
             roleIds: selectedRoleIds,
+            ...(password ? { password } : {}),
           }),
         },
       );
-      setNotice(
-        res.data.emailSent === false
-          ? `User ${res.data.user.email} created (Employee ID: ${res.data.user.employeeId}), but the invite email could not be sent. Share this setup link directly: ${res.data.inviteUrl}`
-          : `Invitation created for ${res.data.user.email} (Employee ID: ${res.data.user.employeeId}). The user can set a password with this link: ${res.data.inviteUrl}`,
-      );
+      const normalizedUrl = res.data.inviteUrl ? normalizeInviteUrl(res.data.inviteUrl) : '';
+      if (password) {
+        setLatestInvite(null);
+        setNotice(
+          `User ${res.data.user.email} created and activated (Employee ID: ${res.data.user.employeeId}) with the specified password.`,
+        );
+      } else {
+        setLatestInvite({
+          email: res.data.user.email,
+          employeeId: res.data.user.employeeId,
+          inviteUrl: normalizedUrl,
+          emailSent: res.data.emailSent,
+        });
+        setCopiedInvite(false);
+        setNotice(
+          res.data.emailSent === false
+            ? `User ${res.data.user.email} created (Employee ID: ${res.data.user.employeeId}). Copy the invite link below.`
+            : `Invitation created for ${res.data.user.email} (Employee ID: ${res.data.user.employeeId}).`,
+        );
+      }
       setEmployeeId('');
       setEmail('');
       setFirstName('');
       setLastName('');
       setMiddleName('');
+      setPassword('');
       await loadData();
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Invite failed');
+    }
+  };
+
+  const handleCopyInviteUrl = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedInvite(true);
+      setTimeout(() => setCopiedInvite(false), 2500);
+    } catch {
+      setError('Could not copy automatically. Please copy the link manually.');
+    }
+  };
+
+  const handleRegenerateInviteLink = async (u: TenantUserSummary) => {
+    setError(null);
+    try {
+      const res = await apiRequest<{ inviteUrl: string; emailSent: boolean }>(
+        `/users/${u.id}/invite-link`,
+        { method: 'POST' },
+      );
+      const normalizedUrl = normalizeInviteUrl(res.data.inviteUrl);
+      setLatestInvite({
+        email: u.email,
+        employeeId: u.employeeId,
+        inviteUrl: normalizedUrl,
+        emailSent: res.data.emailSent,
+      });
+      setCopiedInvite(false);
+      setNotice(`Invite link ready for ${u.email}.`);
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Failed to generate invite link');
     }
   };
 
@@ -161,6 +237,7 @@ export function UsersPage() {
     setEditUserId(u.id);
     setEditFirstName(u.firstName);
     setEditLastName(u.lastName);
+    setEditPassword('');
     setEditRoleIds(u.roles.map((r) => r.id));
   };
 
@@ -168,6 +245,10 @@ export function UsersPage() {
     e.preventDefault();
     if (!editUserId) return;
     setError(null);
+    if (editPassword && editPassword.length < 8) {
+      setError('New password must be at least 8 characters.');
+      return;
+    }
     try {
       if (hasPermission('users:update')) {
         await apiRequest(`/users/${editUserId}`, {
@@ -175,6 +256,7 @@ export function UsersPage() {
           body: JSON.stringify({
             firstName: editFirstName.trim(),
             lastName: editLastName.trim(),
+            ...(editPassword ? { password: editPassword } : {}),
           }),
         });
       }
@@ -185,7 +267,8 @@ export function UsersPage() {
         });
       }
       setEditUserId(null);
-      setNotice('User profile and roles updated.');
+      setEditPassword('');
+      setNotice(editPassword ? 'User profile, password, and roles updated.' : 'User profile and roles updated.');
       await loadData();
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'User update failed');
@@ -229,7 +312,7 @@ export function UsersPage() {
       {hasPermission('users:create') && (
         <Card title="Invite User" subtitle="Create an invited user with one or more role assignments">
           <form noValidate onSubmit={handleInvite} className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
               <input
                 type="text"
                 placeholder="Employee ID (auto if blank)"
@@ -263,6 +346,12 @@ export function UsersPage() {
                 placeholder="Last Name (optional)"
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
+                className="w-full min-w-0 rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
+              />
+              <PasswordInput
+                placeholder="Password (optional, min 8)"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
                 className="w-full min-w-0 rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
               />
             </div>
@@ -304,6 +393,44 @@ export function UsersPage() {
             </div>
           </form>
           {formError && <p className="mt-2 text-sm text-rose-700" role="alert">{formError}</p>}
+        </Card>
+      )}
+
+      {latestInvite && (
+        <Card
+          title={`Invite Link — ${latestInvite.email} (${latestInvite.employeeId})`}
+          subtitle={
+            latestInvite.emailSent === false
+              ? 'Email delivery was not sent. Share this setup link directly with the user.'
+              : 'Share this setup link directly with the user if they did not receive the email.'
+          }
+        >
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <input
+              type="text"
+              readOnly
+              value={latestInvite.inviteUrl}
+              onClick={(e) => (e.target as HTMLInputElement).select()}
+              className="w-full rounded-lg border border-[#EAE7E1] bg-[#FAF9F7] px-3 py-2 font-mono text-xs text-slate-700"
+            />
+            <div className="flex shrink-0 gap-2">
+              <button
+                type="button"
+                onClick={() => void handleCopyInviteUrl(latestInvite.inviteUrl)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1F2937]"
+              >
+                {copiedInvite ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedInvite ? 'Copied' : 'Copy Link'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setLatestInvite(null)}
+                className="rounded-lg border border-[#EAE7E1] px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
         </Card>
       )}
 
@@ -358,7 +485,7 @@ export function UsersPage() {
       {editUserId && (
         <Card title="Edit User Profile & Roles">
           <form noValidate onSubmit={handleSaveUser} className="space-y-3 text-sm">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-3">
               <input
                 required
                 value={editFirstName}
@@ -372,6 +499,12 @@ export function UsersPage() {
                 onChange={(e) => setEditLastName(e.target.value)}
                 placeholder="Last Name"
                 className="rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
+              />
+              <PasswordInput
+                value={editPassword}
+                onChange={(e) => setEditPassword(e.target.value)}
+                placeholder="Set New Password (optional)"
+                className="w-full rounded-lg border border-[#EAE7E1] px-3 py-2 text-sm"
               />
             </div>
             <div>
@@ -552,6 +685,16 @@ export function UsersPage() {
                           <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-slate-900 px-2 py-0.5 text-[10px] font-medium text-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
                             Edit
                           </span>
+                        </button>
+                      )}
+                      {hasPermission('users:update') && u.status === 'INVITED' && (
+                        <button
+                          type="button"
+                          onClick={() => void handleRegenerateInviteLink(u)}
+                          className="inline-flex items-center gap-1 rounded-md border border-[#EAE7E1] px-2.5 py-1 text-xs font-medium hover:bg-slate-50"
+                        >
+                          <Link2 className="h-3 w-3" />
+                          Invite Link
                         </button>
                       )}
                       {hasPermission('users:update') && (

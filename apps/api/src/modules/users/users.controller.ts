@@ -64,6 +64,16 @@ export class UsersController {
     return this.usersService.inviteUser(user.tenantId, user.id, dto);
   }
 
+  @Post(':id/invite-link')
+  @RequirePermissions('users:update')
+  @ApiOperation({ summary: 'Generate a fresh invite link for an invited user' })
+  async regenerateInviteLink(
+    @CurrentUser() user: AuthUserProfile,
+    @Param('id') id: string,
+  ) {
+    return this.usersService.regenerateInviteLink(user.tenantId, user.id, id, user);
+  }
+
   @Patch(':id')
   @RequirePermissions('users:update')
   @ApiOperation({ summary: 'Update user profile' })
