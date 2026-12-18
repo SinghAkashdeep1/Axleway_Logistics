@@ -19,6 +19,7 @@ import { apiRequest } from '@/lib/apiClient';
 interface AgentRow {
   id: string;
   agentCode: string;
+  userId?: string | null;
   fullName: string;
   phone: string;
   email: string | null;
@@ -53,8 +54,12 @@ type AgentFieldErrors = Partial<Record<'agentCode' | 'fullName' | 'phone', strin
 export function AgentsPage() {
   const { hasPermission } = useAuth();
   const [hubs, setHubs] = useState<Array<{ id: string; code: string; name: string }>>([]);
+  const [users, setUsers] = useState<
+    Array<{ id: string; employeeCode?: string | null; fullName: string; email: string }>
+  >([]);
   const [submitting, setSubmitting] = useState(false);
   const [agentCode, setAgentCode] = useState('');
+  const [userId, setUserId] = useState('');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [hubId, setHubId] = useState('');
@@ -66,6 +71,7 @@ export function AgentsPage() {
 
   // Edit & Detail state
   const [editingAgent, setEditingAgent] = useState<AgentRow | null>(null);
+  const [editUserId, setEditUserId] = useState('');
   const [editFullName, setEditFullName] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [editHubId, setEditHubId] = useState('');
@@ -98,6 +104,15 @@ export function AgentsPage() {
     if (!hasPermission('hubs:view')) return;
     apiRequest<Array<{ id: string; code: string; name: string }>>('/hubs')
       .then((hubsRes) => setHubs(hubsRes.data ?? []))
+      .catch(() => {});
+  }, [hasPermission]);
+
+  useEffect(() => {
+    if (!hasPermission('users:view')) return;
+    apiRequest<{
+      items: Array<{ id: string; employeeCode?: string | null; fullName: string; email: string }>;
+    }>('/users?page=1&limit=100')
+      .then((usersRes) => setUsers(usersRes.data?.items ?? []))
       .catch(() => {});
   }, [hasPermission]);
 
@@ -143,6 +158,7 @@ export function AgentsPage() {
         method: 'POST',
         body: JSON.stringify({
           agentCode: agentCode.trim().toUpperCase(),
+          userId: userId || undefined,
           fullName: fullName.trim(),
           phone: phone.trim(),
           hubId: hubId || undefined,
@@ -151,6 +167,7 @@ export function AgentsPage() {
         }),
       });
       setAgentCode('');
+      setUserId('');
       setFullName('');
       setPhone('');
       setHubId('');
@@ -206,6 +223,7 @@ export function AgentsPage() {
 
   const openEditAgent = (a: AgentRow) => {
     setEditingAgent(a);
+    setEditUserId(a.userId ?? '');
     setEditFullName(a.fullName);
     setEditPhone(a.phone);
     setEditHubId(a.hubId ?? a.hub?.id ?? '');
@@ -225,6 +243,7 @@ export function AgentsPage() {
       await apiRequest(`/agents/${editingAgent.id}`, {
         method: 'PATCH',
         body: JSON.stringify({
+          userId: editUserId || '',
           fullName: editFullName.trim(),
           phone: editPhone.trim(),
           hubId: editHubId || undefined,
@@ -305,6 +324,23 @@ export function AgentsPage() {
               hasError={Boolean(fieldErrors.phone)}
             />
             <FieldError message={fieldErrors.phone} />
+          </div>
+
+          <div>
+            <select
+              aria-label="Linked User"
+              value={userId}
+              onChange={(e) => setUserId(e.target.value)}
+              className={fieldInputClass(false)}
+            >
+              <option value="">Linked User (Optional)</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.employeeCode ? `${u.employeeCode} — ` : ''}
+                  {u.fullName}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div>
@@ -478,6 +514,20 @@ export function AgentsPage() {
               value={editPhone}
               onChange={setEditPhone}
             />
+            <select
+              aria-label="Edit linked user"
+              value={editUserId}
+              onChange={(e) => setEditUserId(e.target.value)}
+              className={fieldInputClass(false)}
+            >
+              <option value="">No Linked User</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.employeeCode ? `${u.employeeCode} — ` : ''}
+                  {u.fullName}
+                </option>
+              ))}
+            </select>
             <select
               value={editHubId}
               onChange={(e) => setEditHubId(e.target.value)}

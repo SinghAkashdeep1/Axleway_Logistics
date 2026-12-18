@@ -107,6 +107,7 @@ export class AgentsService {
       const updated = await tx.deliveryAgent.update({
         where: { id: existing.id },
         data: {
+          userId: dto.userId !== undefined ? dto.userId || null : existing.userId,
           fullName: dto.fullName?.trim() ?? existing.fullName,
           phone: dto.phone?.trim() ?? existing.phone,
           hubId: dto.hubId !== undefined ? dto.hubId || null : existing.hubId,

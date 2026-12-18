@@ -95,7 +95,7 @@ export function HubsPage() {
         setShipments(list);
         if (list[0] && !opShipmentId) setOpShipmentId(list[0].id);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [hasPermission, opShipmentId]);
 
   const load = useCallback(async () => {
@@ -263,43 +263,49 @@ export function HubsPage() {
             <FieldError message={hubErrors.state} />
           </div>
           <div>
-            <div className="flex gap-2">
-              <input
-                placeholder="Postal"
-                value={postalCode}
-                onChange={(e) => {
-                  setPostalCode(e.target.value);
-                  if (hubErrors.postalCode) setHubErrors((p) => ({ ...p, postalCode: undefined }));
-                }}
-                className={fieldInputClass(Boolean(hubErrors.postalCode), 'w-24')}
-              />
+            <input
+              placeholder="Postal"
+              value={postalCode}
+              onChange={(e) => {
+                setPostalCode(e.target.value);
+                if (hubErrors.postalCode) setHubErrors((p) => ({ ...p, postalCode: undefined }));
+              }}
+              className={fieldInputClass(Boolean(hubErrors.postalCode))}
+            />
+            <FieldError message={hubErrors.postalCode} />
+          </div>
+          <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 min-w-[240px] flex-1 sm:flex-initial">
+              <label htmlFor="create-hub-type" className="shrink-0 text-xs font-medium text-slate-600">
+                Hub Type:
+              </label>
               <select
+                id="create-hub-type"
                 value={hubType}
                 onChange={(e) =>
                   setHubType(
                     e.target.value as
-                      | 'SORTING_CENTER'
-                      | 'GATEWAY'
-                      | 'PORT_FACILITY'
-                      | 'LAST_MILE_DEPOT',
+                    | 'SORTING_CENTER'
+                    | 'GATEWAY'
+                    | 'PORT_FACILITY'
+                    | 'LAST_MILE_DEPOT',
                   )
                 }
                 aria-label="Hub Type"
-                className={fieldInputClass(false, 'flex-1')}
+                className={fieldInputClass(false, 'min-w-[200px] sm:w-56')}
               >
                 <option value="SORTING_CENTER">SORTING_CENTER</option>
                 <option value="GATEWAY">GATEWAY</option>
                 <option value="PORT_FACILITY">PORT_FACILITY</option>
                 <option value="LAST_MILE_DEPOT">LAST_MILE_DEPOT</option>
               </select>
-              <button
-                type="submit"
-                className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-gradient-to-r from-[#F05A24] to-[#E24B18] shadow-[0_4px_12px_rgba(232,80,28,0.22)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1F2937]"
-              >
-                <Plus className="h-3.5 w-3.5" /> Add Hub
-              </button>
             </div>
-            <FieldError message={hubErrors.postalCode} />
+            <button
+              type="submit"
+              className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-gradient-to-r from-[#F05A24] to-[#E24B18] shadow-[0_4px_12px_rgba(232,80,28,0.22)] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1F2937]"
+            >
+              <Plus className="h-3.5 w-3.5" /> Add Hub
+            </button>
           </div>
         </form>
       </Card>
