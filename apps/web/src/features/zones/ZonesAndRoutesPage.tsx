@@ -87,12 +87,14 @@ export function ZonesAndRoutesPage() {
       .then((hRes) => {
         const list = hRes.data ?? [];
         setHubs(list);
-        if (list[0] && !zoneHubId) setZoneHubId(list[0].id);
-        if (list[0] && !originHubId) setOriginHubId(list[0].id);
-        if (list[1] && !destinationHubId) setDestinationHubId(list[1].id);
+        if (list[0]) {
+          setZoneHubId((prev) => prev || list[0].id);
+          setOriginHubId((prev) => prev || list[0].id);
+          setDestinationHubId((prev) => prev || (list[1] ?? list[0]).id);
+        }
       })
       .catch(() => {});
-  }, [hasPermission, zoneHubId, originHubId, destinationHubId]);
+  }, [hasPermission]);
 
   const load = useCallback(async () => {
     await Promise.all([reloadZones(), reloadRoutes()]);
@@ -162,6 +164,14 @@ export function ZonesAndRoutesPage() {
   const createRoute = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (!originHubId || !destinationHubId) {
+      setError('Please select both origin and destination hubs.');
+      return;
+    }
+    if (originHubId === destinationHubId) {
+      setError('Origin hub and destination hub must be different.');
+      return;
+    }
     try {
       await apiRequest('/zones/routes', {
         method: 'POST',

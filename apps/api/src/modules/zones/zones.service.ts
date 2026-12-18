@@ -125,6 +125,16 @@ export class ZonesService {
     }
     const code = dto.code.trim().toUpperCase();
     return this.prisma.withTenant(tenantId, async (tx) => {
+      const [originHub, destinationHub] = await Promise.all([
+        tx.hub.findFirst({ where: { id: dto.originHubId, tenantId }, select: { id: true } }),
+        tx.hub.findFirst({ where: { id: dto.destinationHubId, tenantId }, select: { id: true } }),
+      ]);
+      if (!originHub || !destinationHub) {
+        throw new BadRequestException({
+          code: 'INVALID_HUB',
+          message: 'Origin and destination hubs must exist for this tenant',
+        });
+      }
       const existing = await tx.hubRoute.findFirst({ where: { tenantId, code } });
       if (existing) {
         throw new ConflictException({

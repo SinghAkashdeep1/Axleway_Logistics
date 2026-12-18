@@ -8,6 +8,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   Min,
   MinLength,
@@ -54,8 +55,8 @@ export class UpdateZoneDto {
 export class CreateHubRouteDto {
   @ApiProperty() @IsString() @MinLength(2) @MaxLength(32) code!: string;
   @ApiProperty() @IsString() @MinLength(2) @MaxLength(140) name!: string;
-  @ApiProperty() @IsString() originHubId!: string;
-  @ApiProperty() @IsString() destinationHubId!: string;
+  @ApiProperty() @IsUUID() originHubId!: string;
+  @ApiProperty() @IsUUID() destinationHubId!: string;
   @ApiProperty() @IsInt() @Min(1) transitHours!: number;
   @ApiPropertyOptional() @IsOptional() @IsNumber() @Min(1) distanceMiles?: number;
   @ApiProperty({ enum: ['LINEHAUL_TRUCK', 'AIR_CARGO', 'SEA_RORO'] })

@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import type { TenantUserSummary } from '@logistics/shared-types';
 import { StatusBadge } from '@logistics/ui';
 import { isValidInternationalPhone } from '@logistics/validation';
 import { Eye, Pencil, Plus, UserCheck } from 'lucide-react';
@@ -51,12 +52,18 @@ interface AgentDetailResponse extends AgentRow {
 
 type AgentFieldErrors = Partial<Record<'agentCode' | 'fullName' | 'phone', string>>;
 
+function formatUserOptionLabel(
+  u: Pick<TenantUserSummary, 'employeeId' | 'firstName' | 'middleName' | 'lastName' | 'email'>,
+): string {
+  const fullName = [u.firstName, u.middleName, u.lastName].filter(Boolean).join(' ').trim();
+  const displayName = fullName || u.email;
+  return u.employeeId ? `${u.employeeId} — ${displayName}` : displayName;
+}
+
 export function AgentsPage() {
   const { hasPermission } = useAuth();
   const [hubs, setHubs] = useState<Array<{ id: string; code: string; name: string }>>([]);
-  const [users, setUsers] = useState<
-    Array<{ id: string; employeeCode?: string | null; fullName: string; email: string }>
-  >([]);
+  const [users, setUsers] = useState<TenantUserSummary[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [agentCode, setAgentCode] = useState('');
   const [userId, setUserId] = useState('');
@@ -109,9 +116,7 @@ export function AgentsPage() {
 
   useEffect(() => {
     if (!hasPermission('users:view')) return;
-    apiRequest<{
-      items: Array<{ id: string; employeeCode?: string | null; fullName: string; email: string }>;
-    }>('/users?page=1&limit=100')
+    apiRequest<{ items: TenantUserSummary[] }>('/users?page=1&limit=100')
       .then((usersRes) => setUsers(usersRes.data?.items ?? []))
       .catch(() => {});
   }, [hasPermission]);
@@ -336,8 +341,7 @@ export function AgentsPage() {
               <option value="">Linked User (Optional)</option>
               {users.map((u) => (
                 <option key={u.id} value={u.id}>
-                  {u.employeeCode ? `${u.employeeCode} — ` : ''}
-                  {u.fullName}
+                  {formatUserOptionLabel(u)}
                 </option>
               ))}
             </select>
@@ -523,8 +527,7 @@ export function AgentsPage() {
               <option value="">No Linked User</option>
               {users.map((u) => (
                 <option key={u.id} value={u.id}>
-                  {u.employeeCode ? `${u.employeeCode} — ` : ''}
-                  {u.fullName}
+                  {formatUserOptionLabel(u)}
                 </option>
               ))}
             </select>
