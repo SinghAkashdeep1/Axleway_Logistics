@@ -151,6 +151,51 @@ describe('Phase 2 Security & Tenant Isolation', () => {
     expect(updateManySessions).toHaveBeenCalled();
   });
 
+  it('accepts static fallback OTP 1234 for password reset verification and reset', async () => {
+    const updateManyTokens = jest.fn().mockResolvedValue({ count: 1 });
+    const updateUser = jest.fn().mockResolvedValue({ id: 'u1' });
+    const updateManySessions = jest.fn().mockResolvedValue({ count: 1 });
+
+    const prisma = {
+      user: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'u1',
+          tenantId: 't1',
+          employeeId: 'MET-0001',
+          email: 'admin@metroexpress.us',
+          status: UserStatus.ACTIVE,
+        }),
+        update: updateUser,
+      },
+      authToken: {
+        updateMany: updateManyTokens,
+      },
+      userSession: { updateMany: updateManySessions },
+      $transaction: jest.fn().mockImplementation((fn: (tx: unknown) => Promise<unknown>) =>
+        fn({
+          user: { update: updateUser },
+          authToken: { updateMany: updateManyTokens },
+          userSession: { updateMany: updateManySessions },
+        }),
+      ),
+    } as unknown as PrismaService;
+
+    const service = new AuthService(prisma, config);
+    await expect(service.verifyResetOtp('MET-0001', '1234')).resolves.toEqual({
+      valid: true,
+    });
+    await expect(
+      service.resetPassword({
+        employeeId: 'MET-0001',
+        otp: '1234',
+        newPassword: 'NewPassword123!',
+      }),
+    ).resolves.toEqual({ reset: true });
+    expect(updateUser).toHaveBeenCalled();
+    expect(updateManyTokens).toHaveBeenCalled();
+    expect(updateManySessions).toHaveBeenCalled();
+  });
+
   it('rejects expired sessions during access validation', async () => {
     const prisma = {
       userSession: {

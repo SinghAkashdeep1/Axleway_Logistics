@@ -218,7 +218,10 @@ export class UsersService {
     }
 
     const rawInviteToken = randomBytes(32).toString('hex');
-    const placeholderHash = await bcrypt.hash(randomBytes(16).toString('hex'), 10);
+    const hasInitialPassword = Boolean(dto.password && dto.password.length >= 8);
+    const passwordHash = hasInitialPassword
+      ? await bcrypt.hash(dto.password!, 10)
+      : await bcrypt.hash(randomBytes(16).toString('hex'), 10);
     const validRoles = dto.roleIds?.length
       ? await this.prisma.role.findMany({
           where: { id: { in: dto.roleIds }, tenantId, isActive: true },
@@ -233,11 +236,12 @@ export class UsersService {
           parentUserId: actorUserId,
           employeeId,
           email,
-          passwordHash: placeholderHash,
+          passwordHash,
           firstName: dto.firstName.trim(),
           middleName: dto.middleName?.trim() || null,
           lastName: dto.lastName?.trim() || '',
-          status: UserStatus.INVITED,
+          status: hasInitialPassword ? UserStatus.ACTIVE : UserStatus.INVITED,
+          ...(hasInitialPassword ? { emailVerifiedAt: new Date() } : {}),
         },
       });
 
@@ -275,16 +279,97 @@ export class UsersService {
       return user;
     });
 
+    const frontendUrl = (this.configService?.get<string>('FRONTEND_URL') || 'http://localhost:5173').replace(/\/$/, '');
+    const inviteUrl = `${frontendUrl}/reset-password?token=${encodeURIComponent(rawInviteToken)}&invite=1`;
+    const emailSent = await this.sendInviteEmail(tenantId, email, created.employeeId, inviteUrl);
+    await this.notificationsService?.recordActivity({
+      tenantId,
+      actorUserId,
+      event: 'USER_INVITED',
+      title: 'Team Member Invited',
+      message: `Invitation created for ${email}.`,
+      severity: InAppNotificationSeverity.INFO,
+      resourceType: 'User',
+      resourceId: created.id,
+      actionUrl: '/app/users',
+    });
+
+    return { user: await this.getUserById(tenantId, created.id), inviteUrl, emailSent };
+  }
+
+  async regenerateInviteLink(
+    tenantId: string,
+    actorUserId: string,
+    userId: string,
+    actor?: AuthUserProfile,
+  ): Promise<{ inviteUrl: string; emailSent: boolean }> {
+    await this.assertCanAccessUser(tenantId, userId, actor, { allowSelf: false });
+    const existing = await this.prisma.user.findFirst({
+      where: { id: userId, tenantId, deletedAt: null },
+    });
+    if (!existing) {
+      throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    }
+    if (existing.status !== UserStatus.INVITED) {
+      throw new BadRequestException({
+        code: 'USER_ALREADY_ACTIVE',
+        message: 'User has already activated their account. Use password reset or edit user password instead.',
+      });
+    }
+
+    const rawInviteToken = randomBytes(32).toString('hex');
+    await this.prisma.$transaction(async (tx) => {
+      await tx.authToken.updateMany({
+        where: {
+          userId: existing.id,
+          type: AuthTokenType.USER_INVITE,
+          usedAt: null,
+        },
+        data: { usedAt: new Date() },
+      });
+
+      await tx.authToken.create({
+        data: {
+          tenantId,
+          userId: existing.id,
+          type: AuthTokenType.USER_INVITE,
+          tokenHash: sha256(rawInviteToken),
+          expiresAt: new Date(Date.now() + 72 * 60 * 60 * 1000),
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          actorUserId,
+          action: 'USER_INVITE_REGENERATED',
+          resourceType: 'User',
+          resourceId: existing.id,
+          metadata: { email: existing.email, employeeId: existing.employeeId },
+        },
+      });
+    });
+
+    const frontendUrl = (this.configService?.get<string>('FRONTEND_URL') || 'http://localhost:5173').replace(/\/$/, '');
+    const inviteUrl = `${frontendUrl}/reset-password?token=${encodeURIComponent(rawInviteToken)}&invite=1`;
+    const emailSent = await this.sendInviteEmail(tenantId, existing.email, existing.employeeId, inviteUrl);
+    return { inviteUrl, emailSent };
+  }
+
+  private async sendInviteEmail(
+    tenantId: string,
+    email: string,
+    employeeId: string,
+    inviteUrl: string,
+  ): Promise<boolean> {
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
       select: { name: true, branding: { select: { displayName: true } } },
     });
     const companyName = tenant?.branding?.displayName || tenant?.name || 'Axleway';
-    const frontendUrl = (this.configService?.get<string>('FRONTEND_URL') || 'http://localhost:5173').replace(/\/$/, '');
-    const inviteUrl = `${frontendUrl}/reset-password?token=${encodeURIComponent(rawInviteToken)}&invite=1`;
     const { subject: inviteSubject, text: inviteText, html: inviteHtml } = buildUserInviteEmail({
       brandName: companyName,
-      employeeId: created.employeeId,
+      employeeId,
       inviteUrl,
       expiresHours: 72,
     });
@@ -333,19 +418,7 @@ export class UsersService {
         );
       }
     }
-    await this.notificationsService?.recordActivity({
-      tenantId,
-      actorUserId,
-      event: 'USER_INVITED',
-      title: 'Team Member Invited',
-      message: `Invitation created for ${email}.`,
-      severity: InAppNotificationSeverity.INFO,
-      resourceType: 'User',
-      resourceId: created.id,
-      actionUrl: '/app/users',
-    });
-
-    return { user: await this.getUserById(tenantId, created.id), inviteUrl, emailSent };
+    return emailSent;
   }
 
   async updateUser(
@@ -363,24 +436,47 @@ export class UsersService {
       throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found' });
     }
 
-    await this.prisma.user.update({
-      where: { id: existing.id },
-      data: {
-        firstName: dto.firstName?.trim() ?? existing.firstName,
-        middleName: dto.middleName !== undefined ? dto.middleName.trim() || null : existing.middleName,
-        lastName: dto.lastName?.trim() ?? existing.lastName,
-        phone: dto.phone !== undefined ? dto.phone.trim() || null : existing.phone,
-      },
-    });
+    const passwordHash = dto.password ? await bcrypt.hash(dto.password, 10) : undefined;
 
-    await this.prisma.auditLog.create({
-      data: {
-        tenantId,
-        actorUserId,
-        action: 'USER_UPDATED',
-        resourceType: 'User',
-        resourceId: existing.id,
-      },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: existing.id },
+        data: {
+          firstName: dto.firstName?.trim() ?? existing.firstName,
+          middleName: dto.middleName !== undefined ? dto.middleName.trim() || null : existing.middleName,
+          lastName: dto.lastName?.trim() ?? existing.lastName,
+          phone: dto.phone !== undefined ? dto.phone.trim() || null : existing.phone,
+          ...(passwordHash
+            ? {
+                passwordHash,
+                ...(existing.status === UserStatus.INVITED
+                  ? {
+                      status: UserStatus.ACTIVE,
+                      emailVerifiedAt: existing.emailVerifiedAt ?? new Date(),
+                    }
+                  : {}),
+              }
+            : {}),
+        },
+      });
+
+      if (passwordHash) {
+        await tx.userSession.updateMany({
+          where: { userId: existing.id, tenantId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
+
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          actorUserId,
+          action: 'USER_UPDATED',
+          resourceType: 'User',
+          resourceId: existing.id,
+          ...(passwordHash ? { metadata: { passwordUpdatedByAdmin: true } } : {}),
+        },
+      });
     });
 
     await this.notificationsService?.recordActivity({
